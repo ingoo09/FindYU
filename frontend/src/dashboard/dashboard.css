@@ -33,6 +33,56 @@
   outline-offset: 2px;
 }
 
+/* ---------- 맨 위 메뉴: 홈·분실자·습득자 ---------- */
+.fyh-topnav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(246, 248, 252, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+
+.fyh-topnav-inner {
+  display: flex;
+  gap: 4px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.fyh-topnav-link {
+  position: relative;
+  min-height: 56px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.fyh-topnav-link:first-child {
+  margin-left: -14px;
+}
+
+.fyh-topnav-link:hover,
+.fyh-topnav-link.is-active {
+  color: var(--ink);
+}
+
+.fyh-topnav-link.is-active::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--blue);
+}
+
 /* ---------- 홈: 제목과 분실자·습득자 입구 ---------- */
 .fyh-hero,
 .fyh-roles {
@@ -47,57 +97,18 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
   align-items: center;
   gap: 20px 40px;
-  padding-top: 48px;
+  padding-top: 40px;
   padding-bottom: 32px;
 }
 
-/* 캠퍼스 사진과 출처(CC BY-SA 3.0 표시 조건) */
-.fyh-campus {
-  margin: 0;
-}
-
-.fyh-campus-frame {
-  position: relative;
-}
-
-.fyh-campus-photo {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  border-radius: 20px;
-  background: #e6ebf3;
-}
-
-/* 사진 왼쪽 아래 모서리에 겹친 미니맵 그림 */
+/* 캠퍼스 미니맵 그림 (실제 건물 위치 아님) */
 .fyh-minimap {
-  position: absolute;
-  left: -18px;
-  bottom: -18px;
   display: block;
-  width: 40%;
+  justify-self: end;
+  width: 100%;
+  max-width: 480px;
   height: auto;
-  border: 3px solid #fff;
-  border-radius: 14px;
-  box-shadow: 0 12px 28px -14px rgba(20, 33, 61, 0.55);
-}
-
-.fyh-campus figcaption {
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 0.78rem;
-  text-align: right;
-}
-
-.fyh-campus a {
-  color: inherit;
-  text-underline-offset: 2px;
-}
-
-.fyh-campus a:focus-visible {
-  outline: 3px solid #72a0ec;
-  outline-offset: 2px;
+  border-radius: 20px;
 }
 
 .fyh-title {
@@ -212,7 +223,7 @@
   max-width: 1120px;
   margin: 0 auto;
   padding: 48px 20px 56px;
-  scroll-margin-top: 16px;
+  scroll-margin-top: 72px;
 }
 
 .fyd-head {
@@ -746,17 +757,10 @@
     padding-bottom: 22px;
   }
 
-  .fyh-campus-photo {
-    aspect-ratio: 2 / 1;
-    border-radius: 16px;
-  }
-
   .fyh-minimap {
-    left: 10px;
-    bottom: -14px;
-    width: 34%;
-    border-width: 2px;
-    border-radius: 12px;
+    justify-self: stretch;
+    max-width: none;
+    border-radius: 16px;
   }
 
   .fyh-roles {
