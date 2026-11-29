@@ -1701,3 +1701,9 @@ main {
   text-align: center;
   word-break: keep-all;
 }
+
+/* 시연용 사진 버튼 (등록 화면, 파일 선택 아래) */
+.demo-samples {
+  align-items: center;
+  margin: 8px 0 4px;
+}
