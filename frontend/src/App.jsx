@@ -1,7 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import FindYUHome from "./dashboard/FindYUHome.jsx";
+
 const API_BASE = import.meta.env.VITE_API_BASE || "/api";
 const MAX_REGISTER_IMAGES = 5; // 백엔드 gemini_analyzer.MAX_IMAGES와 같게 유지
+const BASE_REGISTER_IMAGES = 2; // 기본 사진 2장이 있어야 분석·등록. 나머지 3장은 보완 사진
+
+// 품목별 기본 촬영 각도 (공통 명세 3절). 키는 API 품목 값
+const CAPTURE_GUIDE = {
+  스마트폰: ["후면", "측면 버튼 쪽"],
+  이어폰: ["케이스 정면", "이어버드를 케이스 옆에 놓거나 케이스를 연 모습"],
+  지갑: ["바깥면", "카드·신분증을 빼고 펼친 면"],
+};
+const CAPTURE_PRIVACY_NOTE = "카드 번호, 잠금화면 알림, 신분증, 이어폰 뚜껑 안쪽 일련번호가 보이지 않게 찍어 주세요.";
 
 function apiUrl(path) {
   return `${API_BASE}${path}`;
@@ -18,9 +29,26 @@ function assetUrl(path) {
   return path;
 }
 
-function scoreLabel(value) {
-  if (value === null || value === undefined) return "—";
-  return `${Math.round(Number(value) * 100)}%`;
+// FastAPI 오류 응답의 detail은 문자열이거나 [{msg, loc}] 배열이다
+function detailText(data) {
+  const detail = data?.detail;
+  if (!detail) return "";
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((entry) => (typeof entry === "string" ? entry : entry?.msg))
+      .filter(Boolean)
+      .join(" · ");
+  }
+  return "";
+}
+
+async function readJson(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
 }
 
 function formatDateTime(value) {
@@ -57,29 +85,23 @@ function StatusPill({ status }) {
   );
 }
 
-function Metric({ label, value }) {
-  const numeric = value === null || value === undefined ? null : Number(value);
-  const width = numeric === null ? 0 : Math.max(0, Math.min(100, numeric * 100));
-
-  return (
-    <div className="metric">
-      <div className="metric-head">
-        <span>{label}</span>
-        <strong>{scoreLabel(value)}</strong>
-      </div>
-      <div className="metric-track" aria-hidden="true">
-        <div className="metric-fill" style={{ width: `${width}%` }} />
-      </div>
-    </div>
-  );
+function appearanceText(item) {
+  return [item.color, item.brand, item.device_model].filter(Boolean).join(" · ");
 }
 
-function CandidateCard({ candidate, labels = {}, onSelect }) {
-  const image = assetUrl(candidate.image_url);
+function unknownFilterLabels(item, labels) {
   // 체크한 항목 중 습득물 쪽 값을 몰라서 거르지 못한 항목
-  const unknown = Object.entries(candidate.filter_check || {})
+  return Object.entries(item.filter_check || {})
     .filter(([, result]) => result === "미확인")
     .map(([key]) => labels[key] || key);
+}
+
+// 검색 결과 카드. 순서는 API의 results 순서 그대로이며, 점수는 표시하지 않는다.
+// rank: 화면에 보여줄 순위 (필터만 검색한 일반 목록이면 null)
+function CandidateCard({ candidate, rank, labels = {}, onSelect }) {
+  const image = assetUrl(candidate.image_url);
+  const unknown = unknownFilterLabels(candidate, labels);
+  const reasons = Array.isArray(candidate.match_reasons) ? candidate.match_reasons.filter(Boolean) : [];
 
   return (
     <button className="candidate-card" type="button" onClick={() => onSelect(candidate)}>
@@ -87,31 +109,44 @@ function CandidateCard({ candidate, labels = {}, onSelect }) {
         {image ? (
           <img className="candidate-image" src={image} alt={candidate.category || "습득물"} />
         ) : (
-          <div className="image-placeholder">No Image</div>
+          <div className="image-placeholder">사진 없음</div>
         )}
-        <span className="score-badge">{scoreLabel(candidate.matching_score)}</span>
+        {rank ? <span className="rank-badge">{rank}위</span> : null}
       </div>
       <div className="candidate-body">
         <strong>{candidate.category || "분류 미지정"}</strong>
-        <span>{[candidate.color, candidate.brand].filter(Boolean).join(" · ") || "상세 정보 없음"}</span>
+        <span>{appearanceText(candidate) || "외형 정보 없음"}</span>
         <span>{candidate.location || "장소 미입력"}</span>
+        <span>습득 {formatDateTime(candidate.occurred_at)}</span>
+        {reasons.length ? (
+          <ul className="match-reasons" aria-label="비교 근거">
+            {reasons.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        ) : null}
         {unknown.length ? <span className="filter-unknown">확인 필요: {unknown.join(", ")}</span> : null}
       </div>
     </button>
   );
 }
 
-function MatchDashboard({ candidate, labels = {}, onClose }) {
+function MatchDashboard({ candidate, rank, labels = {}, onClose }) {
   if (!candidate) return null;
 
   const image = assetUrl(candidate.image_url);
+  const reasons = Array.isArray(candidate.match_reasons) ? candidate.match_reasons.filter(Boolean) : [];
+  const unknown = unknownFilterLabels(candidate, labels);
+  const extraImages = (candidate.images || [])
+    .filter((entry) => entry?.image_url && entry.image_url !== candidate.image_url)
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
 
   return (
-    <section className="dashboard-panel" aria-label="Match Dashboard">
+    <section className="dashboard-panel" aria-label="후보 상세">
       <div className="section-title-row">
         <div>
-          <span className="eyebrow">MATCH DASHBOARD</span>
-          <h2>추천 후보 상세 비교</h2>
+          <span className="eyebrow">{rank ? `${rank}위 후보` : "후보 상세"}</span>
+          <h2>후보 상세 비교</h2>
         </div>
         <button className="ghost-button" type="button" onClick={onClose}>
           닫기
@@ -123,30 +158,42 @@ function MatchDashboard({ candidate, labels = {}, onClose }) {
           {image ? (
             <img src={image} alt={candidate.category || "후보 물품"} />
           ) : (
-            <div className="image-placeholder large">No Image</div>
+            <div className="image-placeholder large">사진 없음</div>
           )}
           <div>
-            <span className="eyebrow">CANDIDATE #{candidate.id}</span>
+            <span className="eyebrow">습득물 #{candidate.id}</span>
             <h3>{candidate.category || "분류 미지정"}</h3>
             <p>{candidate.description || "등록된 설명이 없습니다."}</p>
           </div>
         </div>
 
-        <div className="score-summary">
-          <span className="eyebrow">MATCHING SCORE</span>
-          <strong>{scoreLabel(candidate.matching_score)}</strong>
-          <span>
-            이미지 유사도는 DINOv2, 자연어-이미지 유사도는 SigLIP2를 사용하며 위치·시간 점수를 함께 반영합니다.
-          </span>
+        <div className="reason-summary">
+          <span className="eyebrow">비교 근거</span>
+          {reasons.length ? (
+            <ul>
+              {reasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          ) : (
+            <p>AI가 따로 적은 근거가 없습니다. 사진과 항목을 직접 비교해 주세요.</p>
+          )}
+          {unknown.length ? <p className="reason-unknown">습득물 쪽 정보가 없어 거르지 못한 항목: {unknown.join(", ")}</p> : null}
+          <p className="reason-note">
+            AI는 후보의 순서와 근거만 제시합니다. 내 물건인지는 사진과 특징을 보고 직접 판단해 주세요.
+          </p>
         </div>
       </div>
 
-      <div className="metric-list">
-        <Metric label="이미지 유사도" value={candidate.image_similarity} />
-        <Metric label="텍스트 유사도" value={candidate.text_similarity} />
-        <Metric label="위치 적합도" value={candidate.location_score} />
-        <Metric label="시간 적합도" value={candidate.time_score} />
-      </div>
+      {extraImages.length ? (
+        <ul className="detail-thumbs" aria-label="추가 사진">
+          {extraImages.map((entry) => (
+            <li key={entry.image_url}>
+              <img src={assetUrl(entry.image_url)} alt={`추가 사진 ${entry.position ?? ""}`} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       <div className="dashboard-meta">
         {Object.entries(candidate.form_values || {}).map(([key, value]) => (
@@ -163,8 +210,12 @@ function MatchDashboard({ candidate, labels = {}, onClose }) {
           <strong>{candidate.location || "미입력"}</strong>
         </div>
         <div>
-          <span>습득 시간</span>
+          <span>습득 시각</span>
           <strong>{formatDateTime(candidate.occurred_at)}</strong>
+        </div>
+        <div>
+          <span>등록 시각</span>
+          <strong>{formatDateTime(candidate.created_at)}</strong>
         </div>
       </div>
     </section>
@@ -300,11 +351,11 @@ function CheckFields({ fields, values, onChange, ai = {}, touched = {} }) {
   );
 }
 
-function RegisteredItemStatus({ item, labels }) {
+function RegisteredItemStatus({ item, labels, manual }) {
   if (item.status === "analyzing") {
     return (
       <div className="form-message success">
-        습득물 #{item.id}: AI가 사진을 분석하고 있습니다. 페이지를 나가도 분석이 끝나면 자동으로 등록됩니다.
+        습득물 #{item.id}을 등록했어요. 검색 준비를 마무리하고 있으니 이 화면을 나가도 괜찮아요.
       </div>
     );
   }
@@ -321,7 +372,7 @@ function RegisteredItemStatus({ item, labels }) {
 
   return (
     <div className="form-message success">
-      습득물 #{item.id} 등록 완료:{" "}
+      습득물 #{item.id} {manual ? "직접 입력으로 " : ""}등록 완료:{" "}
       {filled.map(([key, value]) => `${labels[key] || key} ${value}`).join(" · ") || "항목 정보 없음"}
     </div>
   );
@@ -335,24 +386,94 @@ function imagesKeyOf(images) {
     .join("|");
 }
 
-function RegisterView({ onGoSearch }) {
+// 품목을 바꿨을 때 이전 값이 새 품목의 선택지에 없으면 버린다 (서버 400 방지)
+function validFor(field, value) {
+  if (!value || value === UNKNOWN) return false;
+  if (field.type === "text") return true;
+  return (field.options || []).includes(value);
+}
+
+function CaptureGuide({ category }) {
+  const known = CAPTURE_GUIDE[category];
+  const entries = known ? [[category, known]] : Object.entries(CAPTURE_GUIDE);
+
+  return (
+    <div className="capture-guide">
+      <strong>{known ? `${category} 촬영 가이드` : "품목별 촬영 가이드"}</strong>
+      <ul>
+        {entries.map(([name, [first, second]]) => (
+          <li key={name}>
+            {known ? null : <b>{name}</b>}
+            <span>① {first}</span>
+            <span>② {second}</span>
+          </li>
+        ))}
+      </ul>
+      <span className="capture-guide-note">
+        기본 사진 2장은 꼭 필요하고, 다른 각도는 보완 사진으로 3장까지 더 올릴 수 있어요. {CAPTURE_PRIVACY_NOTE}
+      </span>
+    </div>
+  );
+}
+
+function photoSlotLabel(index) {
+  if (index === 0) return "대표";
+  if (index < BASE_REGISTER_IMAGES) return `기본 ${index + 1}`;
+  return "보완";
+}
+
+function RegisterSteps({ steps }) {
+  return (
+    <ol className="register-steps" aria-label="등록 단계">
+      {steps.map((step, index) => (
+        <li key={step.title} className={`register-step tone-${index + 1} ${step.done ? "done" : ""}`}>
+          <span className="register-step-no">{step.done ? "완료" : `0${index + 1}`}</span>
+          <strong>{step.title}</strong>
+          <span>{step.body}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// 홈의 분실자·습득자 카드와 같은 모양의 화면 머리. tone: "lost"(남색) | "found"(노란 점선)
+function RoleBanner({ tone, who, title, body, onHome }) {
+  return (
+    <header className={`role-banner role-banner-${tone}`}>
+      <button className="role-banner-back" type="button" onClick={onHome}>
+        ← 처음 화면
+      </button>
+      <span className="role-banner-who">{who}</span>
+      <h1>{title}</h1>
+      <p>{body}</p>
+    </header>
+  );
+}
+
+function RegisterView({ onGoSearch, onHome }) {
   const [schema, schemaError] = useFormSchema();
   const schemaRef = useRef(null);
   schemaRef.current = schema;
   const [form, setForm] = useState({ description: "", location: "", occurredAt: "" });
-  // 첫 번째 사진이 대표 사진(검색 기준). 나머지는 AI 분석에 함께 사용된다.
+  // 첫 번째 사진이 대표 사진(검색 기준). 앞의 2장이 기본 사진, 나머지는 보완 사진
   const [images, setImages] = useState([]); // [{ file, url }]
   const [answers, setAnswers] = useState({ category: UNKNOWN });
   const [touched, setTouched] = useState({});
   const touchedRef = useRef({});
   const [analysis, setAnalysis] = useState({ status: "idle", data: null, imagesKey: "" });
+  const [analysisRetry, setAnalysisRetry] = useState(0);
+  // 분석 요청 번호. 사진이 바뀌거나 직접 등록을 고르면 올려서 늦게 온 응답을 버린다
+  const analysisSeqRef = useRef(0);
+  const analysisControllerRef = useRef(null);
   const [state, setState] = useState({ loading: false, message: "", error: false });
+  const submittingRef = useRef(false);
   const [registered, setRegistered] = useState(null);
   const [fileInputKey, setFileInputKey] = useState(0);
 
   const imagesKey = useMemo(() => imagesKeyOf(images), [images]);
+  const hasBaseImages = images.length >= BASE_REGISTER_IMAGES;
   const labels = useMemo(() => fieldLabelMap(schema), [schema]);
-  const checkForm = analysis.status === "done" ? analysis.data.check_form : null;
+  const checkForm = analysis.status === "done" && analysis.imagesKey === imagesKey ? analysis.data.check_form : null;
   const aiCategory = checkForm?.category.ai_value;
 
   // AI 값은 현재 품목이 AI가 고른 품목일 때만 항목에 표시한다
@@ -379,19 +500,31 @@ function RegisterView({ onGoSearch }) {
     setAnalysis({ status: "idle", data: null, imagesKey: "" });
   }
 
-  // 사진이 바뀌면 잠시 뒤 AI 분석을 요청하고, 결과로 체크 폼을 미리 채운다 (사람이 고른 항목은 유지)
+  function cancelAnalysis() {
+    analysisSeqRef.current += 1;
+    analysisControllerRef.current?.abort();
+    analysisControllerRef.current = null;
+  }
+
+  // 기본 사진 2장이 모이면 잠시 뒤 AI 분석을 요청하고, 결과로 체크 폼을 미리 채운다 (사람이 고른 항목은 유지)
   useEffect(() => {
-    if (!images.length) {
+    cancelAnalysis();
+    if (!hasBaseImages) {
       setAnalysis({ status: "idle", data: null, imagesKey: "" });
       return undefined;
     }
 
+    const seq = analysisSeqRef.current;
     const controller = new AbortController();
+    analysisControllerRef.current = controller;
+    const requestKey = imagesKey;
+    const files = images.map((item) => item.file);
+
     const timer = setTimeout(async () => {
-      setAnalysis({ status: "loading", data: null, imagesKey });
+      setAnalysis({ status: "loading", data: null, imagesKey: requestKey });
       const body = new FormData();
-      body.append("image", images[0].file);
-      images.slice(1).forEach((item) => body.append("extra_images", item.file));
+      body.append("image", files[0]);
+      files.slice(1).forEach((file) => body.append("extra_images", file));
 
       try {
         const response = await fetch(apiUrl("/items/analyze"), {
@@ -399,25 +532,29 @@ function RegisterView({ onGoSearch }) {
           body,
           signal: controller.signal,
         });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.detail || "AI 분석에 실패했습니다.");
+        const data = await readJson(response);
+        if (seq !== analysisSeqRef.current) return;
+        if (!response.ok || !data?.check_form) {
+          throw new Error(detailText(data) || "AI 분석에 실패했습니다.");
+        }
 
-        setAnalysis({ status: "done", data, imagesKey });
-        const form = data.check_form;
+        setAnalysis({ status: "done", data, imagesKey: requestKey });
+        const result = data.check_form;
         setAnswers((current) => {
           const done = touchedRef.current;
-          const category = done.category ? current.category : form.category.ai_value;
+          const category = done.category ? current.category : result.category.ai_value || UNKNOWN;
           const next = { category };
-          const aiFields = category === form.category.ai_value ? form.fields : [];
+          const aiFields = category === result.category.ai_value ? result.fields : [];
           fieldsFor(schemaRef.current, category).forEach((field) => {
             const ai = aiFields.find((item) => item.key === field.key);
-            next[field.key] = done[field.key] ? current[field.key] ?? UNKNOWN : ai?.ai_value ?? UNKNOWN;
+            if (done[field.key] && validFor(field, current[field.key])) next[field.key] = current[field.key];
+            else next[field.key] = ai?.ai_value ?? UNKNOWN;
           });
           return next;
         });
       } catch (error) {
-        if (error.name === "AbortError") return;
-        setAnalysis({ status: "error", data: null, imagesKey, message: error.message });
+        if (error.name === "AbortError" || seq !== analysisSeqRef.current) return;
+        setAnalysis({ status: "error", data: null, imagesKey: requestKey, message: error.message });
       }
     }, 900);
 
@@ -427,17 +564,16 @@ function RegisterView({ onGoSearch }) {
     };
     // 사진 묶음이 바뀔 때만 다시 분석한다 (대표 사진 순서 변경은 제외)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imagesKey]);
+  }, [imagesKey, hasBaseImages, analysisRetry]);
 
-  // 등록 후 이 화면에 남아 있는 동안만 분석 결과를 확인한다.
-  // 화면을 나가도 서버에서 분석은 계속되고 결과는 자동으로 등록된다.
+  // 등록 후 이 화면에 남아 있는 동안만 상태를 확인한다.
   useEffect(() => {
     if (!registered || registered.status !== "analyzing") return undefined;
 
     const timer = setTimeout(async () => {
       try {
         const response = await fetch(apiUrl(`/items/${registered.id}`));
-        if (response.ok) setRegistered(await response.json());
+        if (response.ok) setRegistered({ ...(await response.json()), manual: registered.manual });
       } catch {
         // 일시적인 네트워크 오류는 다음 확인 때 다시 시도
         setRegistered((current) => ({ ...current }));
@@ -458,15 +594,16 @@ function RegisterView({ onGoSearch }) {
       return;
     }
 
-    // 품목을 바꾸면 그 품목의 항목으로 바꾼다. 공통 항목(색상 등)과 직접 고른 값은 유지
+    // 품목을 바꾸면 그 품목의 항목으로 바꾼다. 직접 고른 값 중 새 품목에도 유효한 것만 유지하고,
+    // 이전 품목의 AI 값은 버린다 (AI 값은 AI가 고른 품목일 때만 채움)
     setAnswers((current) => {
       const next = { category: value };
       const aiFields = checkForm && value === aiCategory ? checkForm.fields : [];
       fieldsFor(schema, value).forEach((field) => {
         const ai = aiFields.find((item) => item.key === field.key);
-        if (touchedRef.current[field.key] && current[field.key] !== undefined) next[field.key] = current[field.key];
-        else if (ai) next[field.key] = ai.ai_value;
-        else next[field.key] = current[field.key] ?? UNKNOWN;
+        if (touchedRef.current[field.key] && validFor(field, current[field.key])) next[field.key] = current[field.key];
+        else if (ai) next[field.key] = ai.ai_value ?? UNKNOWN;
+        else next[field.key] = UNKNOWN;
       });
       return next;
     });
@@ -485,9 +622,11 @@ function RegisterView({ onGoSearch }) {
     if (fresh.length > accepted.length) {
       setState({
         loading: false,
-        message: `사진은 최대 ${MAX_REGISTER_IMAGES}장까지 등록할 수 있습니다.`,
+        message: `사진은 기본 ${BASE_REGISTER_IMAGES}장과 보완 ${MAX_REGISTER_IMAGES - BASE_REGISTER_IMAGES}장, 최대 ${MAX_REGISTER_IMAGES}장까지 올릴 수 있어요. ${fresh.length - accepted.length}장은 빼고 담았어요.`,
         error: true,
       });
+    } else if (state.error) {
+      setState({ loading: false, message: "", error: false });
     }
 
     setImages([...images, ...accepted.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
@@ -514,33 +653,58 @@ function RegisterView({ onGoSearch }) {
   function buildFormAnswers(useAnalysis) {
     // AI 분석을 쓰는 경우: 사람이 직접 고른 항목만 보낸다 (나머지는 서버가 AI 값으로 채움)
     // AI 분석이 없는 경우: 선택된 값은 모두 사람이 고른 값이다
-    const keys = ["category", ...fieldsFor(schema, answers.category).map((field) => field.key)];
+    const fields = fieldsFor(schema, answers.category);
     const result = {};
-    keys.forEach((key) => {
-      const value = answers[key];
-      if (!value || value === UNKNOWN) return;
-      if (useAnalysis && !touched[key]) return;
-      result[key] = value;
+    if (answers.category && answers.category !== UNKNOWN && (!useAnalysis || touched.category)) {
+      result.category = answers.category;
+    }
+    fields.forEach((field) => {
+      const value = answers[field.key];
+      if (!validFor(field, value)) return;
+      if (useAnalysis && !touched[field.key]) return;
+      result[field.key] = value;
     });
     // 항목은 품목별로 다르므로, 품목을 AI에 맡기지 않는 경우 품목을 함께 보낸다
     if (!useAnalysis && Object.keys(result).length && !result.category) return {};
+    // 사람이 고른 품목이 AI와 다르면 품목도 함께 보낸다
+    if (useAnalysis && Object.keys(result).length && !result.category && answers.category !== UNKNOWN) {
+      result.category = answers.category;
+    }
     return result;
   }
 
-  async function submit(event) {
-    event.preventDefault();
+  // mode: "auto" = 일반 등록 (분석 결과 재사용 또는 서버 분석), "manual" = 직접 입력 등록 (defer_analysis=true)
+  async function submit(mode) {
+    if (submittingRef.current) return;
 
-    if (!images.length) {
-      setState({ loading: false, message: "습득물 사진을 선택해주세요.", error: true });
+    if (!hasBaseImages) {
+      setState({
+        loading: false,
+        message: `기본 사진 ${BASE_REGISTER_IMAGES}장을 올려 주세요. 지금 ${images.length}장이에요.`,
+        error: true,
+      });
       return;
     }
 
     const useAnalysis = analysis.status === "done" && analysis.imagesKey === imagesKey;
+    const manual = mode === "manual";
+    if (manual && answers.category === UNKNOWN) {
+      setState({ loading: false, message: "직접 등록하려면 품목을 골라 주세요.", error: true });
+      return;
+    }
+
+    // 직접 등록을 고르면 진행 중인 분석은 취소하고, 늦게 온 응답도 적용하지 않는다
+    if (manual && !useAnalysis) {
+      cancelAnalysis();
+      if (analysis.status === "loading") setAnalysis({ status: "idle", data: null, imagesKey: "" });
+    }
+
     const body = new FormData();
     body.append("item_type", "found");
     body.append("image", images[0].file);
     images.slice(1).forEach((item) => body.append("extra_images", item.file));
     if (useAnalysis) body.append("analysis_id", analysis.data.analysis_id);
+    if (manual) body.append("defer_analysis", "true");
 
     const formAnswers = buildFormAnswers(useAnalysis);
     if (Object.keys(formAnswers).length) body.append("form_answers", JSON.stringify(formAnswers));
@@ -548,28 +712,41 @@ function RegisterView({ onGoSearch }) {
     if (form.location) body.append("location", form.location);
     if (form.occurredAt) body.append("occurred_at", form.occurredAt);
 
+    submittingRef.current = true;
     setState({ loading: true, message: "", error: false });
 
     try {
       const response = await fetch(apiUrl("/items"), { method: "POST", body });
-      const data = await response.json();
+      const data = await readJson(response);
 
       if (!response.ok) {
-        throw new Error(data.detail || "등록 중 오류가 발생했습니다.");
+        throw new Error(detailText(data) || "등록 중 오류가 발생했습니다. 사진과 입력값은 그대로 두었어요.");
+      }
+      if (!Number.isInteger(data?.id)) {
+        throw new Error("등록 결과를 확인하지 못했습니다. 다시 시도해 주세요.");
       }
 
       setState({
         loading: false,
-        message: `습득물 #${data.id} 등록이 완료되었습니다. 이 페이지를 나가셔도 됩니다.`,
+        message: manual
+          ? `직접 입력한 값으로 습득물 #${data.id}을 등록했어요.`
+          : `습득물 #${data.id} 등록이 완료되었습니다. 이 페이지를 나가셔도 됩니다.`,
         error: false,
       });
-      setRegistered(data);
+      setRegistered({ ...data, manual });
       setForm({ description: "", location: "", occurredAt: "" });
       clearImages();
       resetChecks();
       setFileInputKey((key) => key + 1);
     } catch (error) {
-      setState({ loading: false, message: error.message, error: true });
+      const offline = error instanceof TypeError;
+      setState({
+        loading: false,
+        message: offline ? "서버에 연결하지 못했어요. 사진과 입력값은 그대로 두었으니 다시 시도해 주세요." : error.message,
+        error: true,
+      });
+    } finally {
+      submittingRef.current = false;
     }
   }
 
@@ -578,23 +755,62 @@ function RegisterView({ onGoSearch }) {
   const needsCheckCount = Object.entries(aiInfo).filter(
     ([key, info]) => info?.needs_check && !touched[key]
   ).length;
+  const analysisFailed = analysis.status === "error" && analysis.imagesKey === imagesKey;
+  const guideCategory = answers.category !== UNKNOWN ? answers.category : aiCategory;
+  const baseCount = Math.min(images.length, BASE_REGISTER_IMAGES);
+  const extraCount = Math.max(0, images.length - BASE_REGISTER_IMAGES);
+  const steps = [
+    {
+      title: "촬영 가이드",
+      body: hasBaseImages ? `기본 ${baseCount}/2 · 보완 ${extraCount}/3장` : `품목별 기본 각도 2장 (지금 ${images.length}장)`,
+      done: hasBaseImages,
+    },
+    {
+      title: "물품별 추가 입력",
+      body:
+        answers.category !== UNKNOWN
+          ? `${answers.category} 항목${form.location ? " · 장소 입력됨" : " · 장소는 선택"}`
+          : "종류·색상·브랜드와 습득 장소",
+      done: answers.category !== UNKNOWN,
+    },
+    {
+      title: "사용자 확인·수정",
+      body: checkForm
+        ? needsCheckCount
+          ? `확인할 항목 ${needsCheckCount}개`
+          : "AI 값 확인 완료"
+        : analysisFailed
+          ? "AI 실패 · 직접 입력"
+          : "AI가 채운 값의 오류를 고쳐요",
+      done: Boolean(checkForm) && needsCheckCount === 0,
+    },
+  ];
 
   return (
     <section className="workspace">
-      <div className="section-heading">
-        <span className="eyebrow">FOUND ITEM</span>
-        <h1>습득물 간편 등록</h1>
-        <p>
-          사진을 올리면 AI가 항목을 미리 골라 둡니다. 노란색 "확인해주세요" 항목만 보고 고쳐 주세요.
-          그대로 등록해도 됩니다.
-        </p>
-      </div>
+      <RoleBanner
+        tone="found"
+        who="습득자 · 습득물 등록"
+        title="물건을 주웠어요"
+        body="기본 사진 2장만 올리면 AI가 특징을 먼저 채워 드려요. 노란색 「확인해주세요」 항목만 보고 고쳐 주세요. AI 분석이 안 되면 직접 골라 등록할 수 있어요."
+        onHome={onHome}
+      />
 
-      <form className="form-layout" onSubmit={submit}>
+      <RegisterSteps steps={steps} />
+
+      <form
+        className="form-layout"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit(analysisFailed ? "manual" : "auto");
+        }}
+      >
         <div className="upload-panel">
+          <CaptureGuide category={guideCategory} />
+
           <Field
-            label={`습득물 사진 (${images.length}/${MAX_REGISTER_IMAGES})`}
-            hint="휴대폰은 후면·전면·측면을 함께 올리면 기종을 더 정확히 구분합니다. 첫 번째 사진이 대표 사진입니다."
+            label={`습득물 사진 · 기본 ${baseCount}/${BASE_REGISTER_IMAGES} · 보완 ${extraCount}/${MAX_REGISTER_IMAGES - BASE_REGISTER_IMAGES}`}
+            hint="첫 번째 사진이 대표 사진이에요. 여러 장을 한 번에 골라도 됩니다."
           >
             <input
               key={fileInputKey}
@@ -602,7 +818,7 @@ function RegisterView({ onGoSearch }) {
               type="file"
               multiple
               accept="image/png,image/jpeg,image/webp"
-              disabled={images.length >= MAX_REGISTER_IMAGES}
+              disabled={images.length >= MAX_REGISTER_IMAGES || state.loading}
               onChange={(event) => addImages(event.target.files)}
             />
           </Field>
@@ -618,16 +834,21 @@ function RegisterView({ onGoSearch }) {
           {images.length ? (
             <ul className="thumb-list" aria-label="선택한 사진">
               {images.map((item, index) => (
-                <li key={item.url} className={`thumb ${index === 0 ? "primary" : ""}`}>
+                <li key={item.url} className={`thumb ${index === 0 ? "primary" : ""} ${index >= BASE_REGISTER_IMAGES ? "extra" : ""}`}>
                   <img src={item.url} alt={`선택한 사진 ${index + 1}`} />
-                  {index === 0 ? <span className="thumb-badge">대표</span> : null}
+                  <span className="thumb-badge">{photoSlotLabel(index)}</span>
                   <div className="thumb-actions">
                     {index !== 0 ? (
-                      <button type="button" onClick={() => makePrimary(index)}>
+                      <button type="button" onClick={() => makePrimary(index)} disabled={state.loading}>
                         대표로
                       </button>
                     ) : null}
-                    <button type="button" onClick={() => removeImage(index)} aria-label={`사진 ${index + 1} 삭제`}>
+                    <button
+                      type="button"
+                      onClick={() => removeImage(index)}
+                      disabled={state.loading}
+                      aria-label={`사진 ${index + 1} 삭제`}
+                    >
                       삭제
                     </button>
                   </div>
@@ -636,29 +857,38 @@ function RegisterView({ onGoSearch }) {
             </ul>
           ) : null}
 
-          {analysis.status === "done" && analysis.data.photo_hint ? (
+          {checkForm && analysis.data.photo_hint ? (
             <div className="photo-hint">
               <strong>사진 추가 안내</strong>
               <span>{analysis.data.photo_hint}</span>
             </div>
           ) : null}
 
-          <div className="integration-note">
-            <strong>AI 자동 정보 추출</strong>
+          <div className={`integration-note ${analysisFailed ? "failed" : ""}`}>
+            <strong>{analysisFailed ? "AI 분석 실패 · 직접 입력으로 등록할 수 있어요" : "AI 자동 정보 추출"}</strong>
             <span>
-              {analysis.status === "loading"
-                ? "AI가 사진을 분석하고 있습니다... 기다리지 않고 등록해도 등록 후 자동으로 분석합니다."
-                : analysis.status === "done"
-                  ? needsCheckCount
-                    ? `AI가 항목을 골라 두었습니다. 확인이 필요한 항목 ${needsCheckCount}개를 봐 주세요.`
-                    : "AI가 항목을 골라 두었습니다. 다르면 고쳐 주세요."
-                  : analysis.status === "error"
-                    ? `AI 분석 실패: ${analysis.message} 항목을 직접 고르거나 그대로 등록하면 등록 후 다시 분석합니다.`
-                    : "사진을 올리면 AI가 품목·색상·브랜드 등을 미리 골라 둡니다. 직접 고른 값이 AI 값보다 우선합니다."}
+              {!images.length
+                ? "기본 사진 2장을 올리면 AI가 품목·색상·브랜드 등을 미리 골라 둡니다. 직접 고른 값이 AI 값보다 우선합니다."
+                : !hasBaseImages
+                  ? "기본 사진을 한 장 더 올리면 AI 분석을 시작해요."
+                  : analysis.status === "loading"
+                    ? "AI가 사진을 분석하고 있어요. 기다리지 않고 등록하거나 직접 입력으로 등록해도 됩니다."
+                    : checkForm
+                      ? needsCheckCount
+                        ? `AI가 항목을 골라 두었습니다. 확인이 필요한 항목 ${needsCheckCount}개를 봐 주세요.`
+                        : "AI가 항목을 골라 두었습니다. 다르면 고쳐 주세요."
+                      : analysisFailed
+                        ? `${analysis.message.replace(/[.!?]?\s*$/, ".")} 품목과 항목을 직접 고른 뒤 "직접 입력으로 등록"을 누르면 AI 분석 없이 바로 저장돼요.`
+                        : "곧 AI 분석을 시작해요."}
             </span>
+            {analysisFailed ? (
+              <button className="link-button" type="button" onClick={() => setAnalysisRetry((n) => n + 1)} disabled={state.loading}>
+                AI 분석 다시 시도
+              </button>
+            ) : null}
           </div>
 
-          {registered ? <RegisteredItemStatus item={registered} labels={labels} /> : null}
+          {registered ? <RegisteredItemStatus item={registered} labels={labels} manual={registered.manual} /> : null}
         </div>
 
         <div className="form-panel">
@@ -688,14 +918,14 @@ function RegisterView({ onGoSearch }) {
           </Field>
 
           <div className="two-column">
-            <Field label="습득 장소">
+            <Field label="습득 장소 (선택)">
               <input
                 value={form.location}
                 onChange={(event) => updateField("location", event.target.value)}
                 placeholder="예: 공과대학 1층"
               />
             </Field>
-            <Field label="습득 시간">
+            <Field label="습득 시각 (선택)">
               <input
                 type="datetime-local"
                 value={form.occurredAt}
@@ -705,37 +935,61 @@ function RegisterView({ onGoSearch }) {
           </div>
 
           {state.message ? (
-            <div className={`form-message ${state.error ? "error" : "success"}`}>{state.message}</div>
+            <div className={`form-message ${state.error ? "error" : "success"}`} role={state.error ? "alert" : "status"}>
+              {state.message}
+            </div>
           ) : null}
 
           <div className="form-actions">
-            <button className="primary-button" type="submit" disabled={state.loading}>
-              {state.loading ? "등록 중..." : "습득물 등록"}
+            <button className="primary-button" type="submit" disabled={state.loading || !hasBaseImages}>
+              {state.loading ? "등록 중..." : analysisFailed ? "직접 입력으로 등록" : "습득물 등록"}
             </button>
+            {!analysisFailed && hasBaseImages && !checkForm ? (
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={state.loading}
+                onClick={() => submit("manual")}
+              >
+                AI 없이 직접 등록
+              </button>
+            ) : null}
             <button className="secondary-button" type="button" onClick={onGoSearch}>
               바로 검색해보기
             </button>
           </div>
+          {!hasBaseImages ? (
+            <span className="field-hint">기본 사진 {BASE_REGISTER_IMAGES}장이 있어야 등록할 수 있어요.</span>
+          ) : null}
         </div>
       </form>
     </section>
   );
 }
 
-function SearchView() {
+function searchErrorMessage(status, data) {
+  const detail = detailText(data);
+  if (status === 502) return `AI 비교가 잠시 실패했어요. 잠시 뒤 다시 검색해 주세요.${detail ? ` (${detail})` : ""}`;
+  if (status === 503) return `지금은 AI 검색을 쓸 수 없어요. 운영자에게 알려 주세요.${detail ? ` (${detail})` : ""}`;
+  if (status === 429) return "요청이 많아 잠시 막혔어요. 조금 뒤 다시 검색해 주세요.";
+  return detail || "검색 중 오류가 발생했습니다.";
+}
+
+function SearchView({ onHome }) {
   const [schema, schemaError] = useFormSchema();
   const [form, setForm] = useState({
     description: "",
     location: "",
     occurredAt: "",
-    topK: 5,
   });
   const [answers, setAnswers] = useState({ category: UNKNOWN });
   const [image, setImage] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [results, setResults] = useState([]);
+  // status: idle | loading | done | error
+  const [search, setSearch] = useState({ status: "idle", data: null, message: "" });
   const [selected, setSelected] = useState(null);
-  const [state, setState] = useState({ loading: false, message: "", error: false });
+  const [inputError, setInputError] = useState("");
+  const searchSeqRef = useRef(0);
 
   const labels = useMemo(() => fieldLabelMap(schema), [schema]);
   const formFields = fieldsFor(schema, answers.category);
@@ -749,13 +1003,11 @@ function SearchView() {
   }, [answers, formFields]);
   const hasCategory = answers.category && answers.category !== UNKNOWN;
 
-  const hasQuery = useMemo(
-    () =>
-      Boolean(
-        form.description.trim() || image || form.location.trim() || form.occurredAt || hasCategory
-      ),
-    [form, image, hasCategory]
+  const hasQuery = Boolean(
+    form.description.trim() || image || form.location.trim() || form.occurredAt || hasCategory
   );
+
+  useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
 
   function updateField(key, value) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -763,11 +1015,11 @@ function SearchView() {
 
   function changeAnswer(key, value) {
     if (key === "category") {
-      // 품목을 바꾸면 공통 항목(색상 등)만 유지
+      // 품목을 바꾸면 새 품목에도 유효한 값만 유지
       setAnswers((current) => {
         const next = emptyAnswers(schema, value);
-        Object.keys(next).forEach((k) => {
-          if (k !== "category" && current[k] !== undefined) next[k] = current[k];
+        fieldsFor(schema, value).forEach((field) => {
+          if (validFor(field, current[field.key])) next[field.key] = current[field.key];
         });
         return next;
       });
@@ -783,19 +1035,18 @@ function SearchView() {
 
   async function submit(event) {
     event.preventDefault();
+    if (search.status === "loading") return;
 
     if (!hasQuery) {
-      setState({
-        loading: false,
-        message: "품목, 사진, 자연어 설명, 장소 또는 시간 중 하나 이상을 입력해주세요.",
-        error: true,
-      });
+      setInputError("사진, 자연어 설명, 품목, 장소 또는 시간 중 하나 이상을 입력해주세요.");
       return;
     }
+    setInputError("");
 
     const body = new FormData();
-    if (form.description) body.append("description", form.description);
-    if (form.location) body.append("location", form.location);
+    const description = form.description.trim();
+    if (description) body.append("description", description);
+    if (form.location.trim()) body.append("location", form.location.trim());
     if (form.occurredAt) body.append("occurred_at", form.occurredAt);
     if (image) body.append("image", image);
     if (hasCategory) {
@@ -804,46 +1055,59 @@ function SearchView() {
     }
     body.append("top_k", "5");
 
-    setState({ loading: true, message: "", error: false });
+    const seq = ++searchSeqRef.current;
+    setSearch((current) => ({ status: "loading", data: current.data, message: "" }));
     setSelected(null);
 
     try {
       const response = await fetch(apiUrl("/search"), { method: "POST", body });
-      const data = await response.json();
+      const data = await readJson(response);
+      if (seq !== searchSeqRef.current) return;
 
-      if (!response.ok) {
-        throw new Error(data.detail || "검색 중 오류가 발생했습니다.");
+      if (!response.ok || !data) {
+        setSearch({ status: "error", data: null, message: searchErrorMessage(response.status, data) });
+        return;
       }
-
-      setResults(data.results || []);
-      const filtered =
-        data.total_found_items !== undefined && data.total_candidates < data.total_found_items
-          ? ` (체크한 항목으로 ${data.total_found_items}건 중 ${data.total_candidates}건으로 좁힘)`
-          : "";
-      setState({
-        loading: false,
-        message:
-          data.results?.length > 0
-            ? `${data.results.length}개의 후보를 찾았습니다.${filtered}`
-            : `조건에 맞는 습득물 후보가 없습니다.${filtered}`,
-        error: false,
-      });
-    } catch (error) {
-      setResults([]);
-      setState({ loading: false, message: error.message, error: true });
+      const kind = data.search_kind || (image ? "image" : description ? "text" : "filter_only");
+      setSearch({ status: "done", data: { ...data, search_kind: kind, results: data.results || [] }, message: "" });
+    } catch {
+      if (seq !== searchSeqRef.current) return;
+      setSearch({ status: "error", data: null, message: "서버에 연결하지 못했어요. 잠시 뒤 다시 검색해 주세요." });
     }
+  }
+
+  const data = search.status === "done" ? search.data : null;
+  const results = data?.results || [];
+  // 필터만 쓴 검색은 AI 순위가 아니라 일반 목록으로 보여준다
+  const ranked = data?.search_kind !== "filter_only";
+  const selectedRank = selected ? results.findIndex((item) => item.id === selected.id) + 1 : 0;
+
+  let summary = "";
+  if (data) {
+    const parts = [];
+    if (data.total_found_items !== undefined && data.total_candidates !== undefined && data.total_candidates < data.total_found_items) {
+      parts.push(`체크한 항목으로 습득물 ${data.total_found_items}건 중 ${data.total_candidates}건으로 좁혔어요`);
+    }
+    if (
+      ranked &&
+      Number.isInteger(data.evaluated_count) &&
+      Number.isInteger(data.total_candidates) &&
+      data.evaluated_count < data.total_candidates
+    ) {
+      parts.push(`후보 ${data.total_candidates}건 중 ${data.evaluated_count}건을 AI가 비교했어요`);
+    }
+    summary = parts.join(" · ");
   }
 
   return (
     <section className="workspace">
-      <div className="section-heading">
-        <span className="eyebrow">LOST ITEM</span>
-        <h1>사진 또는 자연어로 검색</h1>
-        <p>
-          확실히 아는 항목만 체크하세요. 체크한 항목이 다른 습득물은 빼고, 나머지는 사진·설명 유사도로
-          순위를 매깁니다. 모르는 항목은 "모르겠음"으로 두면 됩니다.
-        </p>
-      </div>
+      <RoleBanner
+        tone="lost"
+        who="분실자 · 분실물 찾기"
+        title="물건을 잃어버렸어요"
+        body="사진 한 장이나 설명 한 줄이면 충분해요. 확실히 아는 항목만 체크하면 AI가 비슷한 습득물을 비교해 순서와 근거를 보여 드려요. 모르는 항목은 「모르겠음」으로 두세요."
+        onHome={onHome}
+      />
 
       <form className="search-panel" onSubmit={submit}>
         <div className="search-main">
@@ -896,20 +1160,41 @@ function SearchView() {
             {preview ? <img src={preview} alt="검색할 분실물 미리보기" /> : <span>선택한 사진</span>}
           </div>
 
+          {preview ? (
+            <button className="link-button" type="button" onClick={() => handleImage(null)}>
+              사진 빼기
+            </button>
+          ) : null}
+
           <div className="integration-note">
             <strong>검색 결과</strong>
-            <span>체크한 항목과 다른 습득물은 제외하고, 매칭 점수가 높은 Top-5 후보를 표시합니다.</span>
+            <span>AI가 비교한 후보를 순서대로 최대 5건 보여줘요. 내 물건인지는 상세에서 직접 확인해 주세요.</span>
           </div>
 
-          <button className="primary-button full" type="submit" disabled={state.loading}>
-            {state.loading ? "검색 중..." : "유사 후보 검색"}
+          <button className="primary-button full" type="submit" disabled={search.status === "loading"}>
+            {search.status === "loading" ? "AI가 후보를 비교하는 중..." : "유사 후보 검색"}
           </button>
         </div>
       </form>
 
-      {state.message ? (
-        <div className={`form-message search-message ${state.error ? "error" : "success"}`}>
-          {state.message}
+      {inputError ? <div className="form-message search-message error">{inputError}</div> : null}
+
+      {search.status === "loading" ? (
+        <div className="form-message search-message loading" role="status">
+          후보를 고르고 AI가 비교하고 있어요. 몇 초 걸릴 수 있어요.
+        </div>
+      ) : null}
+
+      {search.status === "error" ? (
+        <div className="form-message search-message error" role="alert">
+          {search.message}
+        </div>
+      ) : null}
+
+      {data && results.length === 0 ? (
+        <div className="form-message search-message empty" role="status">
+          조건에 맞는 습득물 후보가 없어요. 체크한 항목을 줄이거나 다른 설명으로 다시 찾아보세요.
+          {summary ? ` (${summary})` : ""}
         </div>
       ) : null}
 
@@ -917,21 +1202,33 @@ function SearchView() {
         <section className="results-section">
           <div className="section-title-row">
             <div>
-              <span className="eyebrow">TOP-5 RESULTS</span>
-              <h2>유사 습득물 후보</h2>
+              <span className="eyebrow">{ranked ? "TOP-5 RESULTS" : "FILTERED LIST"}</span>
+              <h2>{ranked ? `AI가 고른 후보 ${results.length}건` : `조건에 맞는 습득물 ${results.length}건`}</h2>
+              {summary ? <p className="results-summary">{summary}</p> : null}
             </div>
-            <span className="demo-badge">체크 항목 필터 + DINOv2 + SigLIP2 + metadata</span>
+            <span className="demo-badge">{ranked ? "순서 = AI 비교 순위" : "장소·시각·최신 등록 순"}</span>
           </div>
 
           <div className="candidate-grid">
-            {results.map((candidate) => (
-              <CandidateCard key={candidate.id} candidate={candidate} labels={labels} onSelect={setSelected} />
+            {results.map((candidate, index) => (
+              <CandidateCard
+                key={candidate.id}
+                candidate={candidate}
+                rank={ranked ? index + 1 : null}
+                labels={labels}
+                onSelect={setSelected}
+              />
             ))}
           </div>
         </section>
       ) : null}
 
-      <MatchDashboard candidate={selected} labels={labels} onClose={() => setSelected(null)} />
+      <MatchDashboard
+        candidate={selected}
+        rank={ranked && selectedRank > 0 ? selectedRank : null}
+        labels={labels}
+        onClose={() => setSelected(null)}
+      />
     </section>
   );
 }
@@ -962,74 +1259,19 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <button className="brand" type="button" onClick={() => setView("home")}>
-          <span className="brand-mark">F</span>
-          <span>
-            <strong>FindYU</strong>
-            <small>AI Lost & Found Matching</small>
-          </span>
-        </button>
-
-        <nav className="nav-actions" aria-label="주요 메뉴">
-          <button className={view === "register" ? "active" : ""} type="button" onClick={() => setView("register")}>
-            습득물 등록
-          </button>
-          <button className={view === "search" ? "active" : ""} type="button" onClick={() => setView("search")}>
-            분실물 검색
-          </button>
-          <StatusPill status={backendStatus} />
-        </nav>
-      </header>
 
       <main>
         {view === "home" ? (
-          <section className="hero">
-            <div className="hero-copy">
-              <span className="eyebrow">FIND YOUR LOST ITEM, WITH AI</span>
-              <h1>
-                사진 한 장과 자연어로
-                <br />
-                잃어버린 물건을 더 빠르게.
-              </h1>
-              <p>
-                FindYU는 습득자의 등록 부담을 줄이고, 분실자에게 이미지·텍스트·장소·시간 정보를
-                결합한 Top-K 후보를 제공합니다.
-              </p>
-              <div className="hero-actions">
-                <button className="primary-button" type="button" onClick={() => setView("register")}>
-                  습득물 등록하기
-                </button>
-                <button className="secondary-button" type="button" onClick={() => setView("search")}>
-                  분실물 검색하기
-                </button>
-              </div>
-            </div>
-
-            <div className="hero-flow">
-              <div className="flow-step">
-                <span>01</span>
-                <strong>등록</strong>
-                <p>사진 업로드 후 정보 확인</p>
-              </div>
-              <div className="flow-line" />
-              <div className="flow-step">
-                <span>02</span>
-                <strong>검색</strong>
-                <p>사진·자연어 기반 후보 탐색</p>
-              </div>
-              <div className="flow-line" />
-              <div className="flow-step">
-                <span>03</span>
-                <strong>판단</strong>
-                <p>Match Dashboard에서 직접 확인</p>
-              </div>
-            </div>
-          </section>
+          <FindYUHome
+            apiUrl={apiUrl}
+            assetUrl={assetUrl}
+            onSearch={() => setView("search")}
+            onRegister={() => setView("register")}
+          />
         ) : null}
 
-        {view === "register" ? <RegisterView onGoSearch={() => setView("search")} /> : null}
-        {view === "search" ? <SearchView /> : null}
+        {view === "register" ? <RegisterView onGoSearch={() => setView("search")} onHome={() => setView("home")} /> : null}
+        {view === "search" ? <SearchView onHome={() => setView("home")} /> : null}
       </main>
 
       <footer className="footer">

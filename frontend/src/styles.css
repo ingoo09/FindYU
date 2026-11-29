@@ -591,10 +591,10 @@ main {
   min-height: 230px;
 }
 
-.score-badge {
+.rank-badge {
   position: absolute;
-  right: 9px;
-  bottom: 9px;
+  left: 9px;
+  top: 9px;
   border-radius: 999px;
   padding: 6px 9px;
   background: rgba(16, 29, 57, 0.86);
@@ -654,68 +654,48 @@ main {
   line-height: 1.65;
 }
 
-.score-summary {
+.reason-summary {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  gap: 10px;
   border-radius: 17px;
-  padding: 24px;
+  padding: 22px;
   background: #14213d;
   color: white;
 }
 
-.score-summary .eyebrow {
+.reason-summary .eyebrow {
   color: #a9c8ff;
 }
 
-.score-summary strong {
-  margin: 8px 0;
-  font-size: 54px;
-  letter-spacing: -0.06em;
-}
-
-.score-summary span:last-child {
-  color: #c6d0df;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.metric-list {
+.reason-summary ul {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 20px;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.6;
+  word-break: keep-all;
 }
 
-.metric {
-  border: 1px solid #e0e6ef;
-  border-radius: 14px;
-  padding: 14px;
+.reason-summary p {
+  margin: 0;
+  color: #c6d0df;
+  font-size: 13px;
+  line-height: 1.6;
+  word-break: keep-all;
 }
 
-.metric-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
+.reason-summary .reason-unknown {
+  color: #ffd98a;
+}
+
+.reason-summary .reason-note {
+  margin-top: auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  padding-top: 10px;
   font-size: 12px;
-}
-
-.metric-head span {
-  color: #728096;
-}
-
-.metric-track {
-  overflow: hidden;
-  height: 7px;
-  margin-top: 10px;
-  border-radius: 999px;
-  background: #e9edf4;
-}
-
-.metric-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: #1f5fd1;
 }
 
 .dashboard-meta {
@@ -914,7 +894,6 @@ main {
     grid-template-columns: 1fr;
   }
 
-  .metric-list,
   .dashboard-meta {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -953,7 +932,6 @@ main {
   }
 
   .two-column,
-  .metric-list,
   .dashboard-meta {
     grid-template-columns: 1fr;
   }
@@ -978,4 +956,430 @@ main {
   .footer {
     flex-direction: column;
   }
+}
+
+/* 등록 촬영 가이드 · 사진 슬롯 */
+.capture-guide {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  border: 1px solid #d6e2f5;
+  border-radius: 13px;
+  padding: 14px;
+  background: #f7faff;
+}
+
+.capture-guide strong {
+  color: #1d4f9f;
+  font-size: 13px;
+}
+
+.capture-guide ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.capture-guide li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: #33415c;
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.capture-guide li b {
+  min-width: 52px;
+  color: #14213d;
+}
+
+.capture-guide-note {
+  color: #5e6e86;
+  font-size: 12px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
+.thumb.extra .thumb-badge {
+  background: #5e6e86;
+}
+
+.integration-note.failed {
+  border: 1px solid #f5b941;
+  background: #fff8e6;
+}
+
+.integration-note.failed strong {
+  color: #8a5a00;
+}
+
+.link-button {
+  justify-self: start;
+  border: 0;
+  padding: 4px 0;
+  background: none;
+  color: #1d4f9f;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* 검색 결과: 순위 · 근거 */
+.match-reasons {
+  display: grid;
+  gap: 3px;
+  margin: 4px 0 0;
+  padding: 8px 10px 8px 22px;
+  border-radius: 9px;
+  background: #eef4ff;
+  color: #1d3f7a;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  word-break: keep-all;
+}
+
+.results-summary {
+  margin: 6px 0 0;
+  color: #5e6e86;
+  font-size: 13px;
+}
+
+.form-message.loading {
+  background: #eef4ff;
+  color: #1d4f9f;
+}
+
+.form-message.empty {
+  background: #f4f6f9;
+  color: #33415c;
+}
+
+.detail-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail-thumbs img {
+  width: 88px;
+  height: 88px;
+  border: 1px solid #e0e6ef;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+/* 컴팩트 레이아웃: 가운데 좁은 폭, 굵은 제목, 작은 카드 */
+.workspace {
+  max-width: 920px;
+  margin: 0 auto;
+  padding-top: 40px;
+}
+
+.workspace .section-heading {
+  margin-bottom: 22px;
+}
+
+.workspace .section-heading h1 {
+  margin: 10px 0 14px;
+  font-size: clamp(28px, 3.2vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.workspace .section-heading p {
+  max-width: 640px;
+  font-size: 14px;
+  line-height: 1.75;
+  word-break: keep-all;
+}
+
+.form-layout {
+  grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.2fr);
+  gap: 16px;
+}
+
+.upload-panel,
+.form-panel,
+.search-panel {
+  border-radius: 18px;
+}
+
+.preview-box {
+  min-height: 220px;
+}
+
+.preview-box img {
+  height: 220px;
+  object-fit: cover;
+}
+
+.capture-guide {
+  gap: 6px;
+  padding: 11px 12px;
+}
+
+.capture-guide li {
+  font-size: 12px;
+}
+
+.capture-guide-note {
+  font-size: 11px;
+}
+
+/* 등록 단계 카드 (촬영 가이드 · 물품별 추가 입력 · 사용자 확인·수정) */
+.register-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.register-step {
+  display: grid;
+  gap: 4px;
+  border: 1px solid #e0e6ef;
+  border-left: 5px solid var(--tone);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: white;
+  word-break: keep-all;
+}
+
+.register-step.tone-1 { --tone: #3b82f6; }
+.register-step.tone-2 { --tone: #7c3aed; }
+.register-step.tone-3 { --tone: #0f9f7a; }
+
+.register-step-no {
+  color: var(--tone);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.register-step strong {
+  color: #101d39;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+
+.register-step span:last-child {
+  color: #5e6e86;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.register-step.done {
+  background: #f6fbf9;
+}
+
+@media (max-width: 680px) {
+  .register-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 홈 카드와 이어지는 화면 머리 · 역할별 강조색 */
+.role-banner {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  padding: 22px 26px 24px;
+  word-break: keep-all;
+}
+
+.role-banner-lost {
+  border: 2px solid #14213d;
+  background: #14213d;
+  color: white;
+}
+
+.role-banner-found {
+  border: 2px dashed #f5b941;
+  background: #fff8e6;
+  color: #14213d;
+}
+
+.role-banner-back {
+  margin-bottom: 6px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.role-banner-back:hover {
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.role-banner-who {
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.role-banner h1 {
+  margin: 0;
+  font-size: clamp(26px, 3.4vw, 34px);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+
+.role-banner p {
+  max-width: 680px;
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.75;
+  opacity: 0.88;
+}
+
+.role-banner-lost p {
+  color: #d6e0f2;
+}
+
+.role-banner-found p {
+  color: #5c4a20;
+}
+
+.role-banner-found + .register-steps .register-step.done {
+  background: #fffdf5;
+}
+
+/* 분실물 찾기 화면: 남색 강조 */
+.search-panel .primary-button {
+  background: #14213d;
+}
+
+.search-panel .primary-button:hover {
+  background: #1d2f57;
+}
+
+.results-section .eyebrow,
+.dashboard-panel .eyebrow {
+  color: #14213d;
+}
+
+.rank-badge {
+  background: #14213d;
+}
+
+.dashboard-panel .reason-summary .eyebrow {
+  color: #a9c8ff;
+}
+
+/* 홈 Dashboard와 같은 톤: 남색 글자, 얇은 테두리, 굵은 제목, 남색 선택 칩 */
+main {
+  padding-top: 28px;
+}
+
+.workspace {
+  padding-top: 0;
+  word-break: keep-all;
+}
+
+.workspace .upload-panel,
+.workspace .form-panel,
+.workspace .search-panel,
+.workspace .results-section,
+.workspace .dashboard-panel {
+  border: 1px solid #e0e6ef;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: none;
+}
+
+.workspace h2 {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.workspace .field-label,
+.workspace .capture-guide strong,
+.workspace .integration-note strong {
+  font-weight: 700;
+}
+
+.workspace .chip {
+  border-color: #e0e6ef;
+  color: #5b6b85;
+  font-weight: 600;
+}
+
+.workspace .chip.selected {
+  border-color: #14213d;
+  background: #14213d;
+  color: #fff;
+}
+
+.workspace .primary-button {
+  border-radius: 12px;
+  background: #14213d;
+  font-weight: 700;
+}
+
+.workspace .primary-button:hover {
+  background: #1d2f57;
+}
+
+.workspace .secondary-button {
+  border: 1px solid #e0e6ef;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+.workspace .eyebrow {
+  color: #14213d;
+}
+
+.workspace .candidate-card {
+  border: 1px solid #e0e6ef;
+  border-radius: 16px;
+}
+
+.workspace .candidate-body strong {
+  font-weight: 800;
+}
+
+.workspace .file-input,
+.workspace input:not([type="file"]),
+.workspace textarea {
+  border-color: #e0e6ef;
+  border-radius: 10px;
+}
+
+/* 습득자 화면은 노란 강조 */
+.role-banner-found ~ .form-layout .thumb.primary {
+  border-color: #f5b941;
+}
+
+.role-banner-found ~ .form-layout .thumb-badge {
+  background: #8a5a00;
+}
+
+.role-banner-found ~ .form-layout .thumb.extra .thumb-badge {
+  background: #5b6b85;
+}
+
+.role-banner-found ~ .form-layout .capture-guide {
+  border-color: #f5d68a;
+  background: #fffdf5;
+}
+
+.role-banner-found ~ .form-layout .capture-guide strong {
+  color: #8a5a00;
 }
