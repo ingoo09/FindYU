@@ -1,501 +1,235 @@
-/* 통합 Dashboard 전용 스타일. 모든 선택자는 .fyd 아래에 둔다. */
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+
+/* 통합 Dashboard·홈 전용 스타일. 모든 선택자는 .fyh / .fyd 아래에 둔다. */
+.fyh,
 .fyd {
-  --fyd-ink: #14213d;
-  --fyd-muted: #5b6b85;
-  --fyd-line: #e0e6ef;
-  --fyd-blue: #1f5fd1;
-  --fyd-blue-deep: #1d4f9f;
-  --fyd-tag: #fff8e6;
-  --fyd-tag-edge: #f5b941;
-  --fyd-tag-ink: #6e4700;
-  color: var(--fyd-ink);
+  --ink: #14213d;
+  --ink-soft: #3b4a66;
+  --muted: #5b6b85;
+  --line: #e0e6ef;
+  --paper: #ffffff;
+  --blue: #1f5fd1;
+  --blue-deep: #1d4f9f;
+  --tag: #fff8e6;
+  --tag-edge: #f5b941;
+  --tag-ink: #6e4700;
+  font-family:
+    "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  color: var(--ink);
   word-break: keep-all;
   line-height: 1.7;
-  scroll-margin-top: 16px;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 32px 20px 48px;
 }
 
-.fyd h2,
-.fyd h3,
-.fyd p {
+/* 우선순위 0: 아래 각 요소의 margin 설정을 덮어쓰지 않는다. */
+:where(.fyh, .fyd) :where(h1, h2, h3, p) {
   margin: 0;
 }
 
-.fyd-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-}
-
-.fyd-head h2 {
-  font-size: 1.5rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-}
-
-.fyd-sub {
-  color: var(--fyd-muted);
-  font-size: 0.92rem;
-}
-
-/* 필터 */
-.fyd-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-  margin-bottom: 20px;
-}
-
-.fyd-segment {
-  display: inline-flex;
-  padding: 4px;
-  border: 1px solid var(--fyd-line);
-  border-radius: 999px;
-  background: #fff;
-}
-
-.fyd-segment button {
-  border: 0;
-  background: transparent;
-  color: var(--fyd-muted);
-  font-weight: 600;
-  font-size: 0.92rem;
-  padding: 6px 14px;
-  border-radius: 999px;
-  min-height: 36px;
-}
-
-.fyd-segment button.is-active {
-  background: var(--fyd-ink);
-  color: #fff;
-}
-
-.fyd-select {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: var(--fyd-muted);
-}
-
-.fyd-select select {
-  min-height: 44px;
-  min-width: 180px;
-  border: 1px solid var(--fyd-line);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--fyd-ink);
-  padding: 0 12px;
-}
-
-.fyd-reset,
-.fyd-retry {
-  min-height: 36px;
-  border: 0;
-  background: none;
-  color: var(--fyd-blue);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  padding: 0 4px;
-}
-
+.fyh button:focus-visible,
 .fyd button:focus-visible,
 .fyd select:focus-visible {
   outline: 3px solid #72a0ec;
   outline-offset: 2px;
 }
 
-/* 목록 */
-.fyd-grid {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* ---------- 홈: 제목과 분실자·습득자 입구 ---------- */
+.fyh-hero,
+.fyh-roles {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
+.fyh-hero {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-  transition: opacity 0.15s;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  align-items: center;
+  gap: 20px 40px;
+  padding-top: 48px;
+  padding-bottom: 32px;
 }
 
-.fyd-grid.is-loading {
-  opacity: 0.55;
+/* 캠퍼스 사진과 출처(CC BY-SA 3.0 표시 조건) */
+.fyh-campus {
+  margin: 0;
 }
 
-.fyd-card {
+.fyh-campus img {
+  display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 20px;
+  background: #e6ebf3;
+}
+
+.fyh-campus figcaption {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: right;
+}
+
+.fyh-campus a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
+.fyh-campus a:focus-visible {
+  outline: 3px solid #72a0ec;
+  outline-offset: 2px;
+}
+
+.fyh-title {
+  font-size: clamp(3.2rem, 10vw, 6rem);
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  line-height: 0.95;
+}
+
+.fyh-title-accent {
+  color: var(--blue);
+}
+
+.fyh-lead {
+  margin-top: 16px;
+  font-size: clamp(1.02rem, 2.2vw, 1.2rem);
+  font-weight: 500;
+  color: var(--ink-soft);
+  max-width: 30em;
+}
+
+.fyh-roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.fyh-role {
+  position: relative;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 200px;
+  padding: 26px 28px 24px;
+  border-radius: 20px;
+  border: 0;
   text-align: left;
-  padding: 0;
-  border: 1px solid var(--fyd-line);
-  border-radius: 14px;
-  background: #fff;
-  color: inherit;
-  overflow: hidden;
-  cursor: pointer;
+  font-family: inherit;
 }
 
-.fyd-card:hover {
-  border-color: #72a0ec;
-}
-
-.fyd-card-photo {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  background: #eef2f8;
-}
-
-.fyd-card-photo img,
-.fyd-card-photo .fyd-photo-missing {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.fyd-photo-missing {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background:
-    repeating-linear-gradient(135deg, #eef2f8 0 10px, #e6ebf3 10px 20px);
-  color: var(--fyd-muted);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.fyd-status {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(20, 33, 61, 0.85);
+.fyh-role-lost {
+  background: var(--ink);
   color: #fff;
 }
 
-.fyd-status.fyd-status-analysis_failed {
-  background: #b42318;
+.fyh-role-found {
+  background: var(--tag);
+  color: var(--ink);
+  outline: 2px dashed var(--tag-edge);
+  outline-offset: -2px;
 }
 
-.fyd-card-body {
-  padding: 14px 16px 12px;
-  flex: 1;
+.fyh-role-found:focus-visible {
+  outline: 3px solid #72a0ec;
+  outline-offset: 2px;
 }
 
-.fyd-category {
+.fyh-role-who {
   display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 700;
-  color: var(--fyd-blue-deep);
+  background: rgba(255, 255, 255, 0.14);
 }
 
-.fyd-card-title {
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.4;
-  margin-top: 2px;
+.fyh-role-found .fyh-role-who {
+  background: rgba(245, 185, 65, 0.28);
+  color: var(--tag-ink);
 }
 
-.fyd-chips {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 10px 0 0;
-  padding: 0;
-}
-
-.fyd-chips li {
-  font-size: 0.8rem;
-  color: var(--fyd-muted);
-  border: 1px solid var(--fyd-line);
-  border-radius: 6px;
-  padding: 1px 8px;
-}
-
-/* 보관 태그: 습득 장소와 시각 */
-.fyd-tag {
-  position: relative;
-  margin: 0 12px 12px;
-  padding: 10px 14px 10px 34px;
-  background: var(--fyd-tag);
-  border: 1px dashed var(--fyd-tag-edge);
-  border-radius: 8px 8px 8px 22px;
-  color: var(--fyd-tag-ink);
-}
-
-.fyd-tag-hole {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  width: 10px;
-  height: 10px;
-  margin-top: -5px;
-  border-radius: 50%;
-  background: #fff;
-  border: 2px solid var(--fyd-tag-edge);
-}
-
-.fyd-tag-place {
-  font-weight: 700;
-  font-size: 0.92rem;
-  line-height: 1.4;
-}
-
-.fyd-tag-time {
-  font-size: 0.82rem;
-  line-height: 1.4;
-  font-variant-numeric: tabular-nums;
-}
-
-/* 상태 문구 */
-.fyd-note {
-  padding: 40px 20px;
-  text-align: center;
-  color: var(--fyd-muted);
-  border: 1px dashed var(--fyd-line);
-  border-radius: 14px;
-  background: #fff;
-}
-
-.fyd-note-sub {
-  font-size: 0.9rem;
-}
-
-.fyd-note-error {
-  color: #b42318;
-  border-color: #f2b8b5;
-  background: #fff6f5;
-}
-
-/* 페이지 */
-.fyd-pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  margin-top: 26px;
-  font-variant-numeric: tabular-nums;
-  color: var(--fyd-muted);
-}
-
-.fyd-pager button {
-  min-height: 44px;
-  min-width: 76px;
-  border: 1px solid var(--fyd-line);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--fyd-ink);
-  font-weight: 600;
-}
-
-.fyd-pager button:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
-}
-
-/* 상세 */
-.fyd-back {
-  min-height: 44px;
-  border: 0;
-  background: none;
-  color: var(--fyd-blue);
-  font-weight: 700;
-  padding: 0;
-  margin-bottom: 14px;
-}
-
-.fyd-detail-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 32px;
-  align-items: start;
-}
-
-.fyd-gallery-main {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: contain;
-  background: #eef2f8;
-  border-radius: 14px;
-}
-
-.fyd-thumbs {
-  list-style: none;
-  display: flex;
-  gap: 8px;
-  margin: 10px 0 0;
-  padding: 0;
-  flex-wrap: wrap;
-}
-
-.fyd-thumbs button {
-  width: 64px;
-  height: 64px;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  overflow: hidden;
-  background: #eef2f8;
-}
-
-.fyd-thumbs button.is-active {
-  border-color: var(--fyd-blue);
-}
-
-.fyd-thumbs img,
-.fyd-thumbs .fyd-photo-missing {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  font-size: 0.7rem;
-}
-
-.fyd-gallery-caption {
+.fyh-role-title {
   margin-top: 6px;
-  font-size: 0.85rem;
-  color: var(--fyd-muted);
-}
-
-.fyd-detail-title {
-  font-size: 1.6rem;
+  font-size: clamp(1.35rem, 2.6vw, 1.7rem);
   font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.35;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
 }
 
-.fyd-status-line {
-  margin-top: 6px;
+.fyh-role-body {
+  font-size: 0.98rem;
+  line-height: 1.6;
+  opacity: 0.82;
+}
+
+.fyh-role-action {
+  margin-top: auto;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 0.95rem;
   font-weight: 700;
-  font-size: 0.9rem;
 }
 
-.fyd-status-line.fyd-status-analysis_failed {
-  color: #b42318;
+.fyh-role-lost .fyh-role-action {
+  background: #fff;
+  color: var(--ink);
 }
 
-.fyd-description {
-  margin-top: 10px;
-  max-width: 46em;
+.fyh-role-found .fyh-role-action {
+  background: var(--ink);
+  color: #fff;
 }
 
-.fyd-detail-tag .fyd-tag {
-  margin: 18px 0 0;
+.fyh-role:hover .fyh-role-action {
+  background: var(--blue);
+  color: #fff;
 }
 
-.fyd-fields,
-.fyd-dates {
-  margin: 20px 0 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 20px;
+/* ---------- 분실물 현황 ---------- */
+.fyd {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 48px 20px 56px;
+  scroll-margin-top: 16px;
 }
 
-.fyd-fields div,
-.fyd-dates div {
-  border-top: 1px solid var(--fyd-line);
-  padding-top: 8px;
-}
-
-.fyd-fields dt,
-.fyd-dates dt {
-  font-size: 0.8rem;
-  color: var(--fyd-muted);
-}
-
-.fyd-fields dd,
-.fyd-dates dd {
-  margin: 0;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.fyd-fields dd.is-unknown {
-  color: #8a97ab;
-  font-weight: 500;
-}
-
-.fyd-hint {
-  margin-top: 22px;
-  font-size: 0.88rem;
-  color: var(--fyd-muted);
-}
-
-@media (max-width: 720px) {
-  .fyd {
-    padding: 24px 16px 40px;
-  }
-
-  .fyd-detail-grid {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-
-  .fyd-segment {
-    width: 100%;
-  }
-
-  .fyd-segment button {
-    flex: 1;
-    padding: 6px 8px;
-  }
-
-  .fyd-select {
-    flex: 1;
-  }
-
-  .fyd-select select {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .fyd-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .fyd-card-body {
-    padding: 10px 12px 8px;
-  }
-
-  .fyd-tag {
-    margin: 0 8px 8px;
-    padding: 8px 10px 8px 28px;
-  }
-
-  .fyd-tag-hole {
-    left: 9px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fyd-grid {
-    transition: none;
-  }
-}
-
-/* 실시간 표시 */
 .fyd-head {
+  display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 18px;
+}
+
+.fyd-head h2 {
+  font-size: clamp(1.5rem, 3vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+.fyd-sub {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.95rem;
 }
 
 .fyd-live {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #ecf8f1;
+  color: #17663b;
   font-size: 0.85rem;
-  color: var(--fyd-muted);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -514,134 +248,490 @@
   }
 }
 
+/* 필터 */
+.fyd-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 22px;
+}
+
+.fyd-segment {
+  display: inline-flex;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+}
+
+.fyd-segment button {
+  min-height: 38px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.fyd-segment button:hover {
+  color: var(--ink);
+}
+
+.fyd-segment button.is-active {
+  background: var(--ink);
+  color: #fff;
+}
+
+.fyd-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.fyd-select select {
+  min-height: 46px;
+  min-width: 190px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: 600;
+}
+
+.fyd-reset,
+.fyd-retry {
+  min-height: 38px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font-family: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 카드 목록 */
+.fyd-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  transition: opacity 0.15s;
+}
+
+.fyd-grid.is-loading {
+  opacity: 0.55;
+}
+
+.fyd-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+
+.fyd-card:hover {
+  border-color: #9dbbef;
+}
+
+.fyd-card-photo {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #eef2f8;
+}
+
+.fyd-card-photo > img,
+.fyd-card-photo > .fyd-photo-missing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fyd-photo-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: repeating-linear-gradient(135deg, #eef2f8 0 10px, #e6ebf3 10px 20px);
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.fyd-status,
 .fyd-new {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 12px;
   font-size: 0.78rem;
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 999px;
-  background: #f5b941;
-  color: #3d2a00;
 }
 
-/* 홈: 제목과 분실자·습득자 입구 */
-.fyh {
-  --fyh-ink: #14213d;
-  --fyh-blue: #1f5fd1;
-  color: var(--fyh-ink);
-  word-break: keep-all;
-}
-
-.fyh-hero,
-.fyh-roles {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding-left: 20px;
-  padding-right: 20px;
-}
-
-.fyh-hero {
-  padding-top: 48px;
-  padding-bottom: 28px;
-}
-
-.fyh-title {
-  margin: 0;
-  font-size: clamp(3rem, 9vw, 5.5rem);
-  font-weight: 900;
-  letter-spacing: -0.045em;
-  line-height: 1;
-}
-
-.fyh-lead {
-  margin: 14px 0 0;
-  font-size: 1.1rem;
-  line-height: 1.7;
-  color: #3b4a66;
-  max-width: 30em;
-}
-
-.fyh-roles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.fyh-role {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  text-align: left;
-  padding: 24px 26px;
-  border-radius: 18px;
-  border: 2px solid var(--fyh-ink);
-  background: #fff;
-  color: var(--fyh-ink);
-  min-height: 180px;
-}
-
-.fyh-role-lost {
-  background: var(--fyh-ink);
+.fyd-status {
+  left: 12px;
+  background: rgba(20, 33, 61, 0.85);
   color: #fff;
 }
 
-.fyh-role-found {
-  border-style: dashed;
-  border-color: #f5b941;
-  background: #fff8e6;
+.fyd-status.fyd-status-analysis_failed {
+  background: #b42318;
 }
 
-.fyh-role:focus-visible {
-  outline: 3px solid #72a0ec;
-  outline-offset: 3px;
+.fyd-new {
+  right: 12px;
+  background: var(--tag-edge);
+  color: #3d2a00;
 }
 
-.fyh-role-who {
-  font-size: 0.85rem;
+.fyd-card-body {
+  flex: 1;
+  padding: 16px 18px 12px;
+}
+
+.fyd-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
   font-weight: 700;
-  opacity: 0.75;
+  color: var(--muted);
 }
 
-.fyh-role-title {
-  font-size: 1.45rem;
+.fyd-category::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.fyd-category.tone-phone {
+  color: var(--blue);
+}
+
+.fyd-category.tone-earphone {
+  color: #6b46c1;
+}
+
+.fyd-category.tone-wallet {
+  color: #9a5b2a;
+}
+
+.fyd-card-title {
+  margin-top: 4px;
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.fyd-chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.fyd-chips li {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: #f1f4f9;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* 보관 태그: 건물 번호, 장소, 습득 시각 */
+.fyd-tag {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 12px 12px;
+  padding: 10px 14px 10px 32px;
+  border: 1px dashed var(--tag-edge);
+  border-radius: 10px 10px 10px 24px;
+  background: var(--tag);
+  color: var(--tag-ink);
+}
+
+.fyd-tag-hole {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--tag-edge);
+}
+
+.fyd-tag-code {
+  flex: none;
+  min-width: 52px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--paper);
+  border: 1.5px solid var(--tag-edge);
+  color: var(--ink);
+  font-size: 1.05rem;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.fyd-tag-text {
+  min-width: 0;
+}
+
+.fyd-tag-place {
+  font-size: 0.92rem;
+  font-weight: 700;
   line-height: 1.35;
 }
 
-.fyh-role-body {
-  font-size: 0.95rem;
-  line-height: 1.6;
-  opacity: 0.85;
+.fyd-tag-time {
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
 }
 
-.fyh-role-action {
-  margin-top: auto;
-  padding-top: 12px;
+/* 상태 문구 */
+.fyd-note {
+  padding: 48px 20px;
+  border: 1px dashed var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--muted);
+  text-align: center;
+}
+
+.fyd-note-sub {
+  font-size: 0.9rem;
+}
+
+.fyd-note-error {
+  border-color: #f2b8b5;
+  background: #fff6f5;
+  color: #b42318;
+}
+
+/* 페이지 */
+.fyd-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 28px;
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.fyd-pager button {
+  min-height: 44px;
+  min-width: 84px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 
-.fyh-role-lost .fyh-role-action {
-  color: #b9d0f7;
+.fyd-pager button:not(:disabled):hover {
+  border-color: var(--ink);
 }
 
-.fyh-role-found .fyh-role-action {
-  color: #8a5a00;
+.fyd-pager button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
 }
 
-.fyh-role:hover .fyh-role-action {
-  text-decoration-thickness: 2px;
+/* 상세 */
+.fyd-back {
+  min-height: 44px;
+  margin-bottom: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font-family: inherit;
+  font-weight: 700;
 }
 
+.fyd-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 36px;
+  align-items: start;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--paper);
+}
+
+.fyd-gallery-main {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #eef2f8;
+}
+
+.fyd-thumbs {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.fyd-thumbs button {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #eef2f8;
+}
+
+.fyd-thumbs button.is-active {
+  border-color: var(--blue);
+}
+
+.fyd-thumbs img,
+.fyd-thumbs .fyd-photo-missing {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  font-size: 0.7rem;
+}
+
+.fyd-gallery-caption {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.fyd-detail-title {
+  margin-top: 4px;
+  font-size: clamp(1.5rem, 3vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+}
+
+.fyd-status-line {
+  margin-top: 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.fyd-status-line.fyd-status-analysis_failed {
+  color: #b42318;
+}
+
+.fyd-description {
+  margin-top: 10px;
+  color: var(--ink-soft);
+  max-width: 46em;
+}
+
+.fyd-detail-tag .fyd-tag {
+  margin: 18px 0 0;
+}
+
+.fyd-fields,
+.fyd-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 22px 0 0;
+}
+
+.fyd-fields div,
+.fyd-dates div {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.fyd-fields dt,
+.fyd-dates dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.fyd-fields dd,
+.fyd-dates dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.fyd-fields dd.is-unknown {
+  color: #8a97ab;
+  font-weight: 500;
+}
+
+.fyd-hint {
+  margin-top: 24px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f1f4f9;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+}
+
+/* ---------- 휴대폰 ---------- */
 @media (max-width: 720px) {
   .fyh-hero {
-    padding-top: 32px;
-    padding-bottom: 20px;
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding-top: 36px;
+    padding-bottom: 22px;
+  }
+
+  .fyh-campus img {
+    aspect-ratio: 2 / 1;
+    border-radius: 16px;
   }
 
   .fyh-roles {
@@ -651,11 +741,90 @@
 
   .fyh-role {
     min-height: 0;
-    padding: 18px 20px;
+    padding: 20px 20px 18px;
+  }
+
+  .fyh-role-action {
+    margin-top: 10px;
+  }
+
+  .fyd {
+    padding: 36px 16px 44px;
+  }
+
+  .fyd-segment {
+    width: 100%;
+  }
+
+  .fyd-segment button {
+    flex: 1;
+    padding: 6px 4px;
+    font-size: 0.9rem;
+  }
+
+  .fyd-select {
+    flex: 1;
+  }
+
+  .fyd-select select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .fyd-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .fyd-card {
+    border-radius: 14px;
+  }
+
+  .fyd-card-body {
+    padding: 12px 12px 8px;
+  }
+
+  .fyd-card-title {
+    font-size: 0.98rem;
+  }
+
+  /* 카드가 좁아서 카드 안 태그만 건물 번호를 위에 둔다. 상세 태그는 한 줄 그대로. */
+  .fyd-card .fyd-tag {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 0 8px 8px;
+    padding: 8px 10px 8px 26px;
+  }
+
+  .fyd-card .fyd-tag-hole {
+    left: 8px;
+    top: 20px;
+  }
+
+  .fyd-card .fyd-tag-code {
+    min-width: 0;
+    font-size: 0.92rem;
+    padding: 2px 8px;
+  }
+
+  .fyd-detail-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 16px;
+  }
+
+  .fyd-dates {
+    grid-template-columns: 1fr;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .fyd-grid,
+  .fyd-card {
+    transition: none;
+  }
+
   .fyd-live-dot {
     animation: none;
   }
