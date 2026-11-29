@@ -20,3 +20,4 @@
 - [AI→백엔드] `tests/test_baze_analyzer.py` 세 기대값을 개발 기본 3.8 및 429·503 즉시 실패로 맞추고, `gemini_embedding.py`와 `search_adapter.validate_results`의 공개 예외에서 외부 원문을 빼 주세요 / 현재 `_gateway_error`가 예외 문자열을 그대로 전달하며 등록 3개 구 계약 테스트가 실패합니다 / 급함
 - [AI→프론트엔드] `CandidateCard`·상세에서 `rank`와 `match_reasons`를 표시한 뒤 E2E-03 화면을 확인해 주세요 / 현재 카드는 `matching_score`를 읽고 새 근거를 표시하지 않습니다 / 급함
 - [AI→PM] [AI 인계·측정표](measurements/ai-handoff.md)를 통합 기록에 연결해 주세요 / 지정 계정 실측과 mock 경로 측정을 구분해야 합니다 / 보통
+- [백엔드→프론트엔드] (2026-11-29) 등록 버튼(일반·수동 등록 모두) 제출 중 비활성화 / POST /items는 중복 요청을 거르지 않아 두 번 누르면 2건 저장됨 (E2E-02 "한 번만 저장") / 보통
