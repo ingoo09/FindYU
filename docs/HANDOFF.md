@@ -1,4 +1,4 @@
-# 인수인계 — feature/phone-wallet (2026-11-16 작성, 2026-11-25 갱신)
+# 인수인계 — feature/phone-wallet (2026-11-16 작성, 2026-11-29 갱신)
 
 대상 물품을 **스마트폰·이어폰·지갑**으로 좁히면서 백엔드·DB, 등록 분석, 등록·검색 화면을 바꾼 작업의 인수인계 문서.
 브랜치: `feature/phone-wallet` (`demo/midterm`에서 분기). 2026-11-25 push함. PR은 아직 만들지 않음.
@@ -36,6 +36,14 @@ cd ../frontend && npm install && npm run dev   # http://localhost:5173 (백엔�
 ---
 
 ## 2. 한 작업
+
+### 2-0. 2026-11-29 (해커톤, `feature/backend-hackathon`)
+
+| 영역 | 내용 |
+|---|---|
+| 품목 변경 시 AI 값 버리기 (명세 B1) | `main.py` `apply_analysis`: 사람이 고른 품목이 AI 품목과 다르면 AI 값은 색상만 쓰고 제조사·브랜드·기종·기종 후보·식별수준·확인 필요 항목·품목 전용 항목·특징 설명(`features`)은 버림. 이전에는 지갑에 "iPhone 14"가 남거나, 휴대폰 "케이스 있음"이 이어폰 "보호커버 있음"(같은 `has_case`)으로 바뀌었음. 테스트 `tests/test_category_override.py` (8개), `docs/API.md` "품목을 바꾼 경우" |
+| 환경 | 부트캠프 키 사용, `FINDYU_BAZE_BASE_URL=https://api.baze.co/v1/gateway`. 10:16 사용자가 터미널에서 `gemini-3.8-flash`·`gemini-4-argon`·`gemini-embedding-2` 모두 HTTP 200 확인 |
+| 남은 일 | AI의 `search_analyzer.py` 아직 원격 브랜치에 없음 (2026-11-29 오전 확인) → 병합 후 검색 기본값 `baze` 전환·전체 시간 측정, Argon 확인(E2E-05), 시연 데이터 백필 |
 
 ### 2-1. 2026-11-25
 

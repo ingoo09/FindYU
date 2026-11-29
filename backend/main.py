@@ -828,6 +828,9 @@ CONFIDENCE_FIELDS = [
     ("color", "color_confidence", "color"),
 ]
 
+# 사람이 품목을 AI와 다르게 골랐을 때도 AI 값을 쓸 수 있는 컬럼 (품목과 무관한 외형)
+CATEGORY_NEUTRAL_COLUMNS = {"category", "color"}
+
 
 def apply_analysis(item, info: dict):
     """
@@ -835,30 +838,42 @@ def apply_analysis(item, info: dict):
     확신도는 AI가 실제로 채운 항목에만 저장한다.
     품목별 전용 항목(케이스, 지갑 종류 등)은 최종 품목에 해당할 때만 채운다
     (습득자가 품목을 AI와 다르게 고른 경우 AI의 다른 품목 항목은 버림).
+
+    습득자가 고른 품목이 AI 품목과 다르면 AI는 다른 물건을 본 것이므로, 품목과 무관한
+    색상만 채우고 제조사·브랜드·기종·기종 후보·식별수준·확인 필요 항목·품목 전용 항목·
+    특징 설명(features)은 모두 버린다 (명세 B1). 예: AI 휴대폰의 "케이스 있음"이
+    이어폰의 "보호커버 있음"(같은 has_case 컬럼)으로 바뀌지 않게 한다.
     """
     filled = []
     scores = info.get("confidence_scores") or {}
+    ai_category = info.get("category")
+    category_mismatch = (
+        item.category is not None and ai_category is not None and item.category != ai_category
+    )
     for column, confidence_column, key in CONFIDENCE_FIELDS:
+        if category_mismatch and column not in CATEGORY_NEUTRAL_COLUMNS:
+            continue
         if getattr(item, column) is None and info.get(key) is not None:
             setattr(item, column, info[key])
             setattr(item, confidence_column, scores.get(key))
             filled.append(column)
 
-    for column in (
-        "brand", "identification_level", "has_case", "has_card_wallet",
-        "earphone_components", "wallet_type", "material", "wallet_closure",
-    ):
-        if not check_form.column_allowed(column, item.category):
-            continue
-        if getattr(item, column) is None and info.get(column) is not None:
-            setattr(item, column, info[column])
-            filled.append(column)
+    if not category_mismatch:
+        for column in (
+            "brand", "identification_level", "has_case", "has_card_wallet",
+            "earphone_components", "wallet_type", "material", "wallet_closure",
+        ):
+            if not check_form.column_allowed(column, item.category):
+                continue
+            if getattr(item, column) is None and info.get(column) is not None:
+                setattr(item, column, info[column])
+                filled.append(column)
 
-    for column in ("device_model_candidates", "verification_needed"):
-        if not getattr(item, column):
-            setattr(item, column, labels.dump_str_list(info.get(column)))
+        for column in ("device_model_candidates", "verification_needed"):
+            if not getattr(item, column):
+                setattr(item, column, labels.dump_str_list(info.get(column)))
 
-    item.description = item.description or info.get("features")
+        item.description = item.description or info.get("features")
     item.field_sources = check_form.merge_sources(
         item.field_sources, check_form.ai_sources(item, filled)
     )
