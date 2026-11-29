@@ -50,7 +50,36 @@ cd ../frontend && npm install && npm run dev   # http://localhost:5173 (백엔�
 | 오류 문구 원문 제거 (AI 요청) | `gemini_embedding.py`(네트워크·상태·형식 오류), `search_adapter.validate_results`, `/items/analyze` 422·500 응답 `detail`에 외부 응답·모델 출력 원문을 넣지 않고 상태 코드·이유만. `tests/test_baze_analyzer.py` 기대값 3건 갱신 (기본 3.8, 429·503 즉시 실패) |
 | 백엔드 요청 처리 | `docs/REQUESTS.md`의 [AI→백엔드] 2건(검색 기본값 전환, 오류 원문 제거)은 PR #25로 병합. CLAUDE.md 3절 1) 완료 표시는 PM에게 요청함 |
 | 백필 도구 점검 (11:20, API 호출 없음) | `tools/backfill_gemini_embeddings.py --dry-run` 정상. 현재 DB(예전 물품 7건): baze `gemini-embedding-2@256` 대상 7건·게이트웨이 2회(5장씩), mock 0회. 시연 데이터 등록 후 같은 명령으로 대상 수를 다시 보고 실행 |
-| 남은 일 (11:20 기준) | ① 시연 데이터 등록(PM) 후 백필: `FINDYU_SEARCH_ANALYZER_MODE=baze .venv/bin/python tools/backfill_gemini_embeddings.py --dry-run` → 확인 후 `--dry-run` 없이 실행 ② 등록 분석 Argon 확인(E2E-05, 시연에 Argon을 쓸 경우 14:00 동결 전) |
+| Argon 등록 분석 확인 (E2E-05, 11:30, 게이트웨이 1회) | 임시 DB 복사본으로 서버 실행(`FINDYU_REGISTRATION_ANALYZER_MODE=baze`, `FINDYU_BAZE_MODEL=gemini-4-argon`, 부트캠프 게이트웨이). `/items/analyze` 15 Pro 후면+측면1 → **HTTP 200, 12.6초**, 프롬프트 v1.3, 응답 `model=gemini-4-argon`(요청 설정값). 스키마·`check_form`·`analysis_id` 정상, 품목 스마트폰·제조사 애플·식별수준 확인·색상 검정·케이스/카드지갑 있음, `verification_needed`에 전면·우측면 사진 없음. 기종 후보는 `iPhone 13 Pro`·`iPhone 14 Pro`로 실제(15 Pro)와 다름(기종 확신도 "낮음", 측면1 사진만으로는 세대 구분 근거 부족 — 프롬프트 품질은 AI 영역). 게이트웨이가 돌려준 실제 응답 모델 ID는 로그 수준 때문에 확인하지 못함. Argon 검색은 AI가 실측(`docs/measurements/ai-handoff.md`, 5.3초) |
+| 시연 데이터 등록 (12:00경, 게이트웨이 26회) | 새 도구 `tools/seed_demo.py`(CSV → `/items/analyze` → `/items`, 습득자 흐름 그대로, 테스트 `tests/test_seed_demo_tool.py`). 시연 DB `~/FindYU-demo/findyu_demo.db`·업로드 `~/FindYU-demo/uploads`(저장소 밖, 원본 `backend/findyu.db`는 그대로). 13건 모두 `registered`, 분석 7.7~26.7초(gemini-3.8-flash), 임베딩 13건 저장, 오류 0. 사람 값: 휴대폰 케이스·이어폰 보호커버 "없음", 이어폰 brand "애플"(휴대폰·지갑 brand는 CSV가 비어 AI 값). 정답표 `demo/answer_key.csv` (phone_1→#1, earbuds_4→#9, wallet_2→#11). 백필 `--dry-run`: 대상 0건·호출 0회 |
+| **시연 서버 실행 (시연 모델 gemini-4-argon, 포트 8000)** | `cd backend && FINDYU_DB_PATH=~/FindYU-demo/findyu_demo.db FINDYU_UPLOAD_DIR=~/FindYU-demo/uploads FINDYU_REGISTRATION_ANALYZER_MODE=baze FINDYU_BAZE_MODEL=gemini-4-argon FINDYU_SEARCH_ANALYZER_MODE=baze FINDYU_QUERY_PARSER_MODE=mock .venv/bin/uvicorn main:app --port 8000` (환경변수가 `.env`보다 우선, `.env`는 바꾸지 않음. `FINDYU_BAZE_MODEL`은 등록 분석과 검색 비교에 함께 쓰임) |
+| (이전 사진 기준) 정답 사진 검색 모델 비교 (12:00, 품목 지정, 모델당 게이트웨이 6회) | 정답 순위 phone_1 / earbuds_4 / wallet_2: gemini-3.8-flash 1/3/1 (9.8·13.7·6.8초, 결과를 1건만 돌려주기도 함), **gemini-4-argon 1/3/1 (9.4·10.2·9.6초, 후보 전체 순위)**, gemini-4-neon 1/3/1 (22~45초), gpt-5.5 1/3/1 (8.7·13.1·7.4초), claude-sonnet-5-5 HTTP 400(이미지·스키마 형식 불일치로 보임, 미확인). 정확도가 같아 명세의 실사용 모델이고 Top-K를 모두 채우는 Argon으로 시연 서버 설정(아래 최종 등록에서 PM 요청으로 Flash로 되돌림). 이어폰은 모든 모델이 #6·#8 다음 3위: 에어팟 프로 4개가 거의 같고, 비교에는 후보의 대표 사진(닫힌 케이스)만 들어가는데 검색 사진은 이어버드를 꺼낸 각도 사진 |
+| **시연 데이터 최종 등록 (12:30경, 게이트웨이 26 + 검색 6회)** | PM 최종 사진·CSV(`cover` 열 추가: earbuds_1·2·4 있음, earbuds_3·휴대폰 없음)로 시연 DB를 지우고 다시 등록. `seed_demo.py`가 `cover` 열을 읽도록 변경(비어 있거나 열이 없으면 AI 값 유지). gemini-3.8-flash, 13건 모두 `registered`, 분석 7.6~32.1초, 임베딩 13건. 정답표 phone_1→#1, earbuds_4→#9, wallet_2→#11. 백필 `--dry-run` 대상 0건이라 실행 안 함. 정답 사진 검색(품목 지정): **3건 모두 1위** — phone_1 9.2초(후보 5), earbuds_4 6.5초(후보 4, 니트 커버 외형 근거), wallet_2 6.0초(후보 4) |
+| 확장성 테스트 (12:30~13:02, 게이트웨이 백필 77 + 평가 약 98회) | 방해용 사진 764장(Wikimedia Commons 319 + 팀원 수집 445, CC/PD, 얼굴·무관 사진 제외, URL·이미지 해시 중복 제거)을 시연 DB 복사본에 `defer_analysis` 수동 등록(분석 0회) → 백필. DB는 `~/FindYU-demo/findyu_scale.db`(777건)·`findyu_scale332.db`(332건), 출처 `~/FindYU-demo/scale_sources.csv`, 결과 `~/FindYU-demo/scale_results/`. 16문제(정답 검색 사진 3 + 13건 photo2, 품목 지정, gemini-3.8-flash) Top-1: 13건 16/16, 332건 13/16(502 1건), 777건 13/16(Top-5 14/16). 임베딩 상위 10 안 정답: 16/16, 14/16, 14/16. 평균 total 9.8초·13.7초·12.5초. 정답 검색 사진 3건은 세 DB 모두 1위. 놓친 문제는 휴대폰 측면 사진(photo2)으로 찾을 때: 저장 임베딩이 대표 사진(후면) 1장뿐이라 phone_4 측면은 임베딩 순위 90위(332)·295위(777)로 비교 단계에 못 들어감 → 개선 후보: 사진 2장 모두 임베딩 저장 |
+| 비교 모델 4개 비교 (13:05, 777건 DB, 게이트웨이 50회) | 질의 임베딩 16장을 한 번만 계산해 같은 선별 후보 10건으로 비교 단계만 모델 변경(서버 함수 직접 호출, 코드·`.env` 변경 없음). 정답 검색 사진 3건은 네 모델 모두 1위. 오류·429 0건 |
+| 시연 모델 선정 | **gemini-4-argon** (PM 결정). 777건에서 Top-1 최고(14/16, 나머지 2건은 임베딩 선별에서 빠져 어느 모델도 불가), 비교 최대 시간 13.2초로 3.8-flash(19.2초)보다 고름. 등록 분석 Argon은 E2E-05에서 정상 확인 |
+
+#### 확장성 테스트 결과 (16문제, 품목 지정, gemini-3.8-flash)
+
+| DB | 건수 | Top-1 | Top-3 | Top-5 | 임베딩 상위 10 안 정답 | 평균 응답(total / 임베딩 / 비교) | 오류 |
+|---|---|---|---|---|---|---|---|
+| 시연 DB | 13 | 16/16 | 16/16 | 16/16 | 16/16 | 9.8초 / 1.6 / 7.9 | 0 |
+| 확장성 | 332 | 13/16 | 13/16 | 13/16 | 14/16 | 13.7초 / 1.6 / 11.9 | 502 1건 |
+| 확장성 | 777 | 13/16 | 13/16 | 14/16 | 14/16 | 12.5초 / 1.6 / 10.7 | 0 |
+
+#### 비교 모델 비교 (777건 DB, 같은 임베딩 선별)
+
+| 모델 | Top-1 | Top-5 | 비교 단계 평균 | 비교 단계 최대 | 오류 |
+|---|---|---|---|---|---|
+| gemini-3.8-flash (확장성 테스트 결과 재사용) | 13/16 | 14/16 | 10.7초 | 19.2초 | 0 |
+| **gemini-4-argon** | **14/16** | 14/16 | 10.0초 | 13.2초 | 0 |
+| gemini-3.5-flash | 11/16 | 12/16 | 7.1초 | 11.1초 | 0 |
+| gemini-3.5-flash-lite | 13/16 | 13/16 | 3.2초 | 4.0초 | 0 |
+
+- 문제 16개뿐이라 1~2문제 차이는 우연일 수 있다. 3.8-flash는 서버 경유로 따로 측정한 값
+- 놓친 2건(phone_3·phone_4 측면 사진)은 저장 임베딩이 대표 사진 1장뿐이라 1차 선별에서 빠짐 → 개선 후보: 사진 2장 모두 임베딩 저장 (동결 이후 과제)
+- 방해용 사진 출처·라이선스: `docs/scale_sources.csv` (764행, 사진 파일은 저장소에 없음)
+
 
 ### 2-1. 2026-11-25
 
