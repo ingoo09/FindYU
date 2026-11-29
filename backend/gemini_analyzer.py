@@ -284,6 +284,10 @@ def decide_identification_level(
 def normalize_result(result: IdentifyItemResult, image_count: int | None = None) -> dict:
     """스키마 결과를 DB 저장 형식으로 정리하고 품명과 맞지 않는 필드를 비운다."""
     category = labels.normalize_category(result.category) or labels.CATEGORY_OTHER
+    if category == labels.CATEGORY_EARPHONE:
+        # 이어폰 브랜드는 사람 선택 항목. 공급자가 추정값을 내더라도 폼·저장에 쓰지 않는다.
+        result = result.model_copy(update={"manufacturer": None, "brand": None, "device_model": None,
+                                           "device_model_candidates": [], "generation_evidence": []})
     color = labels.normalize_color(result.color) or labels.COLOR_UNKNOWN
     device_model = _clean_text(result.device_model)
 
