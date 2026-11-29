@@ -48,8 +48,9 @@ cd ../frontend && npm install && npm run dev   # http://localhost:5173 (백엔�
 | E2E-02 수동 등록 점검 | `tests/test_e2e02_manual_registration.py` (7개): `/items/analyze` 실패(502·503·422) 뒤 같은 사진 2장 + 체크 폼으로 `defer_analysis=true` 등록 → 바로 `registered`, 물품 1건·사진 2장, 폼 값·장소·습득 시각·설명 보존, 백그라운드 작업을 여러 번 돌려도 분석 재호출 0회, 같은 사진 묶음의 `analysis_id` 재사용, Dashboard 목록(품목·장소 필터)·장소 선택지·자연어/사진 검색 후보에 등장(임베딩 실패 시에도 명세 순서로 후보 포함). 백엔드 코드 수정 없음. 이중 제출 방지(같은 요청 두 번 → 2건)는 백엔드에 없고 프론트가 버튼을 막아야 함 |
 | 검색 기본값 `baze` 전환 | AI `search_analyzer.py`가 #22로 병합돼 `search_adapter.DEFAULT_MODE="baze"`. 개발·테스트는 `.env`·conftest에서 `mock`. 실호출 확인은 AI가 지정 계정으로 완료 (`docs/measurements/ai-handoff.md`: 사진 검색 Flash 5.5초·Argon 5.3초, 자연어 4.4초, 정답 1위) |
 | 오류 문구 원문 제거 (AI 요청) | `gemini_embedding.py`(네트워크·상태·형식 오류), `search_adapter.validate_results`, `/items/analyze` 422·500 응답 `detail`에 외부 응답·모델 출력 원문을 넣지 않고 상태 코드·이유만. `tests/test_baze_analyzer.py` 기대값 3건 갱신 (기본 3.8, 429·503 즉시 실패) |
-| 이전 기록 (아래 줄은 오전 기준) | AI 모듈 병합 전 상태 |
-| 남은 일 | AI의 `search_analyzer.py` 아직 원격 브랜치에 없음 (2026-11-29 오전 확인) → 병합 후 검색 기본값 `baze` 전환·전체 시간 측정, Argon 확인(E2E-05), 시연 데이터 백필 |
+| 백엔드 요청 처리 | `docs/REQUESTS.md`의 [AI→백엔드] 2건(검색 기본값 전환, 오류 원문 제거)은 PR #25로 병합. CLAUDE.md 3절 1) 완료 표시는 PM에게 요청함 |
+| 백필 도구 점검 (11:20, API 호출 없음) | `tools/backfill_gemini_embeddings.py --dry-run` 정상. 현재 DB(예전 물품 7건): baze `gemini-embedding-2@256` 대상 7건·게이트웨이 2회(5장씩), mock 0회. 시연 데이터 등록 후 같은 명령으로 대상 수를 다시 보고 실행 |
+| 남은 일 (11:20 기준) | ① 시연 데이터 등록(PM) 후 백필: `FINDYU_SEARCH_ANALYZER_MODE=baze .venv/bin/python tools/backfill_gemini_embeddings.py --dry-run` → 확인 후 `--dry-run` 없이 실행 ② 등록 분석 Argon 확인(E2E-05, 시연에 Argon을 쓸 경우 14:00 동결 전) |
 
 ### 2-1. 2026-11-25
 
