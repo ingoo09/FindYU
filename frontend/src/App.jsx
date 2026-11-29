@@ -7,11 +7,11 @@ import {BrandMark, Icon} from './Icons.jsx';
 const API_BASE = (import.meta.env.VITE_API_BASE || "/api").trim().replace(/\/+$/, "");
 const MAX_REGISTER_IMAGES = 5; // 백엔드 gemini_analyzer.MAX_IMAGES와 같게 유지
 const BASE_REGISTER_IMAGES = 2; // 기본 사진 2장이 있어야 분석·등록. 나머지 3장은 보완 사진
-// 시연용 사진: 심사위원이 직접 사진을 올리지 않아도 클릭 한 번으로 기본 사진 2장을 담는다 (frontend/public/demo-samples/)
-const DEMO_SAMPLES = [
-  { key: "phone", label: "휴대폰", files: ["phone_1.jpg", "phone_2.jpg"] },
-  { key: "earbuds", label: "이어폰", files: ["earbuds_1.jpg", "earbuds_2.jpg"] },
-  { key: "wallet", label: "지갑", files: ["wallet_1.jpg", "wallet_2.jpg"] },
+// 분실물 찾기 시연용 사진: 시연 DB에 없는 다른 각도 사진 1장 + 품목을 함께 고른다
+const SEARCH_SAMPLES = [
+  { key: "phone", label: "휴대폰", category: "스마트폰", file: "search_phone.jpg" },
+  { key: "earbuds", label: "이어폰", category: "이어폰", file: "search_earbuds.jpg" },
+  { key: "wallet", label: "지갑", category: "지갑", file: "search_wallet.jpg" },
 ];
 
 // 품목별 기본 촬영 각도 (공통 명세 3절). 키는 API 품목 값
@@ -656,25 +656,6 @@ function RegisterView({ onGoSearch, onHome, isDemo }) {
     setImages((current) => [current[index], ...current.filter((_, i) => i !== index)]);
   }
 
-  // 시연용 사진 묶음을 불러와 지금 담긴 사진을 바꾼다 (분석은 사진이 바뀌면 자동으로 다시 실행)
-  async function loadDemoSample(sample) {
-    try {
-      const files = await Promise.all(
-        sample.files.map(async (name) => {
-          const response = await fetch(`${import.meta.env.BASE_URL}demo-samples/${name}`);
-          if (!response.ok) throw new Error(name);
-          const blob = await response.blob();
-          return new File([blob], `demo-${name}`, { type: blob.type || "image/jpeg", lastModified: 0 });
-        })
-      );
-      images.forEach((item) => URL.revokeObjectURL(item.url));
-      setImages(files.map((file) => ({ file, url: URL.createObjectURL(file) })));
-      setState({ loading: false, message: "", error: false });
-    } catch {
-      setState({ loading: false, message: "시연용 사진을 불러오지 못했어요. 직접 사진을 골라 주세요.", error: true });
-    }
-  }
-
   function clearImages() {
     images.forEach((item) => URL.revokeObjectURL(item.url));
     setImages([]);
@@ -844,20 +825,6 @@ function RegisterView({ onGoSearch, onHome, isDemo }) {
               onChange={(event) => addImages(event.target.files)}
             />
           </Field>
-          <div className="chip-group demo-samples" role="group" aria-label="시연용 사진">
-            <span className="field-hint">시연용 사진:</span>
-            {DEMO_SAMPLES.map((sample) => (
-              <button
-                key={sample.key}
-                type="button"
-                className="chip"
-                disabled={state.loading}
-                onClick={() => loadDemoSample(sample)}
-              >
-                {sample.label}
-              </button>
-            ))}
-          </div>
 
           <div className="preview-box">
             {images.length ? (
@@ -1073,6 +1040,19 @@ function SearchView({ onHome, isDemo }) {
     setPreview(file ? URL.createObjectURL(file) : null);
   }
 
+  async function loadSearchSample(sample) {
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}demo-samples/${sample.file}`);
+      if (!response.ok) throw new Error(sample.file);
+      const blob = await response.blob();
+      handleImage(new File([blob], `demo-${sample.file}`, { type: blob.type || "image/jpeg", lastModified: 0 }));
+      setAnswers(emptyAnswers(schema, sample.category));
+      setInputError("");
+    } catch {
+      setInputError("시연용 사진을 불러오지 못했어요. 직접 사진을 골라 주세요.");
+    }
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (search.status === "loading") return;
@@ -1200,6 +1180,14 @@ function SearchView({ onHome, isDemo }) {
               onChange={(event) => handleImage(event.target.files?.[0])}
             />
           </Field>
+          <div className="chip-group demo-samples" role="group" aria-label="시연용 사진">
+            <span className="field-hint">시연용 사진:</span>
+            {SEARCH_SAMPLES.map((sample) => (
+              <button key={sample.key} type="button" className="chip" onClick={() => loadSearchSample(sample)}>
+                {sample.label}
+              </button>
+            ))}
+          </div>
 
           <div className="search-preview">
             {preview ? <img src={preview} alt="검색할 분실물 미리보기" /> : <span>선택한 사진</span>}
