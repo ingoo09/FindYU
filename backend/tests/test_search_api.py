@@ -336,3 +336,23 @@ def test_server_start_does_not_load_local_models(tmp_path):
         capture_output=True, text=True, timeout=120,
     )
     assert "NOT_LOADED" in out.stdout, out.stdout + out.stderr
+
+
+# ---------------------------------------------------------
+# 오류 응답에 외부·모델 원문을 넣지 않음 (2026-11-29)
+# ---------------------------------------------------------
+@pytest.mark.parametrize("behavior, status", [
+    ("empty", 422),   # 응답은 왔지만 아무것도 못 뽑음 (원문을 detail에 넣던 경로)
+    ("crash", 500),   # 예상하지 못한 예외
+])
+def test_analyze_error_detail_has_no_raw_text(client, monkeypatch, behavior, status):
+    def fake_extract(images):
+        if behavior == "crash":
+            raise RuntimeError("SECRET-RAW https://internal.example")
+        return {**main.EMPTY_ANALYSIS, "_raw_output": {"text": "SECRET-RAW"}}
+
+    monkeypatch.setattr(main, "extract_item_info", fake_extract)
+    files = [("image", ("a.jpg", _pattern("h"), "image/jpeg"))]
+    resp = client.post("/items/analyze", files=files)
+    assert resp.status_code == status
+    assert "SECRET-RAW" not in resp.text

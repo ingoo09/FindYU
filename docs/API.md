@@ -83,6 +83,15 @@
 | `check_form.fields[]` | AI 품목의 항목들. 스키마 필드 + `ai_value`(폼 선택지 기준, 모르면 "모르겠음") + `needs_check` + `check_reasons` |
 | `photo_hint` | 사진을 더 찍으면 판단이 나아지는 경우의 안내 문구. 없으면 `null` (`check_form.photo_hint`와 같음) |
 
+오류 (2026-11-29: `detail`에 모델 응답 원문·예외 원문을 넣지 않음). 어느 경우든 화면은 `defer_analysis=true`로 직접 입력해 등록할 수 있다.
+
+| 상황 | 응답 |
+|---|---|
+| 게이트웨이 장애·응답 형식 오류 | **502** 예: `{"detail": "BAZE API 오류 (503)"}` |
+| 설정 문제 (`BAZE_API_KEY` 없음) | **503** `{"detail": "BAZE_API_KEY 설정이 필요합니다."}` |
+| 응답은 왔지만 품목·색상 등을 하나도 못 뽑음 | **422** `{"detail": "분석 응답은 받았지만 등록 정보를 추출하지 못했습니다. 직접 입력해 등록할 수 있습니다."}` |
+| 예상하지 못한 오류 | **500** `{"detail": "등록 분석 중 오류가 발생했습니다."}` (자세한 내용은 서버 로그) |
+
 ### needs_check 기준 (애매하면 true)
 
 | 조건 | 해당 항목 | `check_reasons` |
@@ -363,7 +372,7 @@ curl -F item_type=found -F image=@back.jpg -F extra_images=@side.jpg \
 
 ## POST /search — 게이트웨이 검색 (baze · mock)
 
-`FINDYU_SEARCH_ANALYZER_MODE=baze` 또는 `mock`(**현재 기본값**)일 때의 검색. 기본값은 AI 담당의 `backend/search_analyzer.py`가 병합될 때까지 `mock`이다 (병합되면 `baze`로 바꾼다). 로컬 검색 모델(DINOv2·SigLIP2·Qwen)을 불러오지 않는다. 요청 필드는 그대로다 (`image` 또는 `description`, 선택 `category`·`filters`·`location`·`occurred_at`·`top_k`).
+`FINDYU_SEARCH_ANALYZER_MODE=baze`(**기본값**, 2026-11-29 전환) 또는 `mock`(개발·테스트)일 때의 검색. AI 담당의 `backend/search_analyzer.py`가 #22로 병합돼 기본값을 `mock`에서 `baze`로 바꿨다. 로컬 검색 모델(DINOv2·SigLIP2·Qwen)을 불러오지 않는다. 요청 필드는 그대로다 (`image` 또는 `description`, 선택 `category`·`filters`·`location`·`occurred_at`·`top_k`).
 
 ### 흐름
 
@@ -434,7 +443,17 @@ curl -F item_type=found -F image=@back.jpg -F extra_images=@side.jpg \
 |---|---|
 | 필터·`category` 값 오류, 읽을 수 없는 검색 사진 | 400 |
 | 게이트웨이 호출 실패·응답 이상 (임베딩, 비교), 어댑터가 계약과 다른 결과 (보내지 않은 ID, 중복, 형식) | **502** `{"detail": "..."}` |
-| 설정 문제 (`BAZE_API_KEY` 없음, AI 검색 어댑터 `backend/search_analyzer.py`가 아직 없음) | **503** |
+| 설정 문제 (`BAZE_API_KEY` 없음, `backend/search_analyzer.py` 없음) | **503** |
+
+`detail`에는 **외부 응답 원문·모델 출력 원문을 넣지 않는다** (2026-11-29). 상태 코드와 이유만 담는다. 화면은 문구를 그대로 보여 주지 말고 상태 코드로 분기하는 것을 권장한다.
+
+```json
+{"detail": "검색 비교 응답 형식이 올바르지 않습니다 (보내지 않은 후보 ID)."}
+{"detail": "BAZE API 오류 (429)"}
+{"detail": "임베딩 API 오류 (503)"}
+{"detail": "임베딩 호출 실패 (ConnectTimeout)"}
+{"detail": "BAZE_API_KEY 설정이 필요합니다."}
+```
 | 조회 결과 0건 | 200, `results: []` (오류 아님) |
 
 ### 사진 임베딩
@@ -443,7 +462,7 @@ curl -F item_type=found -F image=@back.jpg -F extra_images=@side.jpg \
 - 응답의 `usage.prompt_tokens`가 **사진 1장당 1,000을 넘으면 오류(502)**로 본다. 사진으로 처리되면 장당 258토큰이고, data URL을 문자열로 보내 글자로 처리되면 18만 토큰이 나온다 (2026-11-25 실험). 게이트웨이가 200을 주면서 엉뚱한 벡터를 돌려주는 경우를 막기 위한 검사다.
 - 등록 후 백그라운드에서 1회 시도하고, 실패하면 비워 둔다. 기존 `embedding`(DINOv2) 칸과 따로 `image_embedding_gemini`·`image_embedding_model`(DB v8)에 저장해 섞지 않는다. 다른 모델로 만든 임베딩은 검색에서 "없음"으로 본다.
 - 비어 있는 물품은 수동 백필로 채운다 (서버 시작 때 자동 실행 안 함):
-  `FINDYU_SEARCH_ANALYZER_MODE=baze .venv/bin/python tools/backfill_gemini_embeddings.py` → 대상 수와 게이트웨이 호출 수를 보여주고 확인받은 뒤 실행 (`--dry-run`, `--batch`). 모드를 주지 않으면 서버와 같은 기본값(mock)으로 API 없이 채운다
+  `FINDYU_SEARCH_ANALYZER_MODE=baze .venv/bin/python tools/backfill_gemini_embeddings.py` → 대상 수와 게이트웨이 호출 수를 보여주고 확인받은 뒤 실행 (`--dry-run`, `--batch`). 모드를 주지 않으면 서버와 같은 기본값을 따른다 (코드 기본 `baze`, `.env`에 `mock`이면 API 없이 채움)
 
 ---
 
@@ -551,13 +570,13 @@ curl -F item_type=found -F image=@back.jpg -F extra_images=@side.jpg \
 | 환경변수 | 값 | 기본 |
 |---|---|---|
 | `FINDYU_REGISTRATION_ANALYZER_MODE` | `baze` / `gemini` / `mock` / `vlm` | `baze` |
-| `FINDYU_SEARCH_ANALYZER_MODE` | `baze`(게이트웨이 임베딩 + 검색 어댑터) / `mock`(API 호출 없음, 테스트·개발) / `local`(기존 DINOv2·SigLIP2) | **`mock`** (`search_analyzer.py` 병합 전까지) |
-| `BAZE_API_KEY`, `FINDYU_BAZE_BASE_URL`, `FINDYU_BAZE_MODEL` | 등록 분석·검색 비교·사진 임베딩이 함께 쓴다. 주소는 키를 발급받은 곳과 맞춘다 (부트캠프 키 `https://api.baze.co/v1/gateway`, 학교 팩트챗 키 `https://factchat-cloud.mindlogic.ai/v1/gateway`). 모델은 개발 `gemini-3.8-flash`, 실사용 `gemini-4-argon` | 주소: 팩트챗 주소, 모델: `gemini-3.5-flash` (코드 기본값, AI 담당에 변경 요청함) |
+| `FINDYU_SEARCH_ANALYZER_MODE` | `baze`(게이트웨이 임베딩 + 검색 어댑터) / `mock`(API 호출 없음, 테스트·개발) / `local`(기존 DINOv2·SigLIP2) | **`baze`** (2026-11-29 전환. 개발·테스트는 `.env`에서 `mock`) |
+| `BAZE_API_KEY`, `FINDYU_BAZE_BASE_URL`, `FINDYU_BAZE_MODEL` | 등록 분석·검색 비교·사진 임베딩이 함께 쓴다. 주소는 키를 발급받은 곳과 맞춘다 (부트캠프 키 `https://api.baze.co/v1/gateway`, 학교 팩트챗 키 `https://factchat-cloud.mindlogic.ai/v1/gateway`). 모델은 개발 `gemini-3.8-flash`, 실사용 `gemini-4-argon` | 주소: 팩트챗 주소, 모델: `gemini-3.8-flash` |
 | `FINDYU_EMBEDDING_MODEL` | 사진 임베딩 모델 | `gemini-embedding-2` |
 | `FINDYU_EMBEDDING_DIMENSIONS` | 임베딩 차원 | `256` |
 | `FINDYU_EMBEDDING_TIMEOUT` | 임베딩 요청 제한 시간(초) | `60` |
 | `FINDYU_DB_PATH`, `FINDYU_UPLOAD_DIR` | DB 파일·업로드 폴더 위치 (테스트용) | `backend/findyu.db`, `backend/uploads` |
 
-- `baze` 검색은 AI 담당의 `backend/search_analyzer.py`가 있어야 동작한다 (없으면 503). 그래서 병합 전까지 기본값은 `mock`이고, 병합되면 백엔드가 기본값을 `baze`로 바꾼다 (`search_adapter.DEFAULT_MODE`).
+- 검색 기본값은 `baze`다 (`search_adapter.DEFAULT_MODE`, 2026-11-29). `.env`에 검색 모드를 적지 않으면 게이트웨이를 호출하므로, 개발 중에는 `FINDYU_SEARCH_ANALYZER_MODE=mock`을 적는다 (`.env.example`은 `mock`).
 - `mock` 검색은 사진 임베딩도 API 없이 만들기 때문에, mock으로 저장된 임베딩은 `baze`로 바꾼 뒤 "없음"으로 취급된다 (모델이 다름). 필요하면 백필 도구로 다시 채운다.
 - 테스트(`pytest`)는 `tests/conftest.py`가 임시 DB·업로드 폴더와 `mock` 모드를 정한다. 실제 DB와 API를 쓰지 않는다.

@@ -84,6 +84,20 @@ def test_baze_calls_ai_module_with_plain_dicts(monkeypatch):
                                           "location", "occurred_at", "image_jpeg"}
 
 
-def test_default_mode_is_mock_until_ai_adapter_is_merged():
-    # search_analyzer.py가 병합되면 "baze"로 바꾸고 이 테스트도 고친다
-    assert sa.DEFAULT_MODE == "mock"
+def test_default_mode_is_baze_after_ai_adapter_merged():
+    # AI의 search_analyzer.py 병합(#22) 후 등록 분석과 같은 baze. 개발·테스트는 .env·conftest에서 mock
+    assert sa.DEFAULT_MODE == "baze"
+
+
+@pytest.mark.parametrize("raw", [
+    "모델 원문 SECRET-TEXT",
+    {"results": ["SECRET-TEXT"]},
+    {"results": [{"id": "SECRET-TEXT"}]},
+    {"results": [{"id": 1, "match_reasons": "SECRET-TEXT"}]},
+])
+def test_validate_error_has_no_model_output(raw):
+    # 502 detail로 나가므로 모델 출력 원문을 넣지 않는다 (AI 요청)
+    with pytest.raises(sa.AdapterOutputError) as info:
+        sa.validate_results(raw, [1, 2])
+    assert "SECRET-TEXT" not in str(info.value)
+    assert str(info.value).startswith("검색 비교 응답 형식이 올바르지 않습니다")

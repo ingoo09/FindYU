@@ -117,3 +117,26 @@ def test_make_embedder():
     assert isinstance(ge.make_embedder("baze"), ge.GatewayEmbedder)
     assert isinstance(ge.make_embedder("mock"), ge.MockEmbedder)
     assert ge.make_embedder("local") is None
+
+
+@pytest.mark.parametrize("response", [
+    FakeResponse(500, None, text="upstream raw body https://internal.example/secret"),
+    FakeResponse(200, None, text="upstream raw body <html>"),
+])
+def test_error_message_has_no_upstream_body(env, response):
+    # 오류 메시지는 API detail·로그로 나가므로 외부 응답 원문을 넣지 않는다 (AI 요청, 공통 명세 2절)
+    with pytest.raises(ge.EmbeddingError) as info:
+        ge.GatewayEmbedder(http_client=FakeHttp(response)).embed_images([_img()])
+    assert "upstream raw body" not in str(info.value)
+
+
+def test_network_error_message_has_only_error_type(env):
+    http = FakeHttp(error=RuntimeError("connect to https://internal.example failed"))
+    with pytest.raises(AnalyzerError) as info:
+        ge.GatewayEmbedder(http_client=http).embed_images([_img()])
+    assert str(info.value) == "임베딩 호출 실패 (RuntimeError)"
+
+
+def test_auth_error_message(env):
+    with pytest.raises(ge.EmbeddingError, match="키가 유효하지"):
+        ge.GatewayEmbedder(http_client=FakeHttp(FakeResponse(401, None, text="bad key"))).embed_images([_img()])

@@ -19,9 +19,9 @@ AI 담당이 구현할 함수 (docs/REQUESTS.md 2026-11-25 요청 참고)
     - 실패는 gemini_analyzer.AnalyzerError(호출·응답 오류, API 502) /
       AnalyzerConfigError(키·설정 없음, API 503)로 올린다
 
-FINDYU_SEARCH_ANALYZER_MODE (기본 mock, 아래 DEFAULT_MODE)
+FINDYU_SEARCH_ANALYZER_MODE (기본 baze, 아래 DEFAULT_MODE. 개발·테스트는 .env에서 mock)
 - mock : API 호출 없음. 받은 후보 순서를 그대로 순위로, match_reasons는 빈 배열
-- baze : search_analyzer.compare 호출 (모듈이 아직 없으면 503)
+- baze : search_analyzer.compare 호출 (AI #22로 병합됨)
 - local: 이 어댑터를 쓰지 않는 기존 DINOv2·SigLIP2 검색 (main.py)
 """
 
@@ -34,9 +34,9 @@ from PIL import Image
 import gemini_analyzer
 from gemini_analyzer import AnalyzerConfigError, AnalyzerError
 
-# FINDYU_SEARCH_ANALYZER_MODE 기본값. AI 담당의 search_analyzer.py가 병합될 때까지 mock으로 둔다
-# (기존 .env를 쓰는 팀원이 main 병합 후 검색 503을 겪지 않게). 병합되면 "baze"로 바꾼다
-DEFAULT_MODE = "mock"
+# FINDYU_SEARCH_ANALYZER_MODE 기본값. AI의 search_analyzer.py가 병합(#22)되고 지정 계정 실호출이
+# 확인(docs/measurements/ai-handoff.md)돼 등록 분석과 같은 baze로 둔다. 개발·테스트는 .env에서 mock
+DEFAULT_MODE = "baze"
 MODES = ("baze", "mock", "local")
 
 MAX_CANDIDATES = 10
@@ -118,35 +118,40 @@ def compare(mode: str, query: SearchQuery, candidates: list[SearchCandidate]) ->
     return validate_results(raw, [c.id for c in candidates])
 
 
+def _output_error(reason: str) -> AdapterOutputError:
+    return AdapterOutputError(f"검색 비교 응답 형식이 올바르지 않습니다 ({reason}).")
+
+
 def validate_results(raw, sent_ids: list[int]) -> list[dict]:
     """
     모델 출력 검사: 형식, 정수 ID, 보낸 후보에 있는 ID, 중복 없음.
     하나라도 어긋나면 전체를 실패로 본다 (일부만 버리면 순위를 믿을 수 없으므로).
     보낸 후보 중 일부만 돌려주는 것은 허용한다 (모델이 관련 없다고 본 후보).
+    오류 메시지는 API 응답(502 detail)으로 나가므로 모델 출력 원문을 넣지 않고 이유만 적는다.
     """
     if not isinstance(raw, dict) or not isinstance(raw.get("results"), list):
-        raise AdapterOutputError(f"검색 비교 결과 형식이 다릅니다: {str(raw)[:200]}")
+        raise _output_error("결과 형식")
 
     allowed = set(sent_ids)
     seen = set()
     results = []
     for row in raw["results"]:
         if not isinstance(row, dict):
-            raise AdapterOutputError(f"검색 비교 결과 항목 형식이 다릅니다: {str(row)[:200]}")
+            raise _output_error("항목 형식")
         item_id = row.get("id")
         if isinstance(item_id, bool) or not isinstance(item_id, int):
-            raise AdapterOutputError(f"후보 ID가 정수가 아닙니다: {item_id!r}")
+            raise _output_error("후보 ID가 정수가 아님")
         if item_id not in allowed:
-            raise AdapterOutputError(f"보내지 않은 후보 ID가 있습니다: {item_id}")
+            raise _output_error("보내지 않은 후보 ID")
         if item_id in seen:
-            raise AdapterOutputError(f"후보 ID가 중복됐습니다: {item_id}")
+            raise _output_error("후보 ID 중복")
         seen.add(item_id)
 
         reasons = row.get("match_reasons", [])
         if reasons is None:
             reasons = []
         if not isinstance(reasons, list) or not all(isinstance(r, str) for r in reasons):
-            raise AdapterOutputError(f"match_reasons는 문자열 배열이어야 합니다: {str(reasons)[:200]}")
+            raise _output_error("match_reasons는 문자열 배열이어야 함")
         cleaned = [r.strip()[:MAX_REASON_LENGTH] for r in reasons if r and r.strip()]
         results.append({"id": item_id, "match_reasons": cleaned[:MAX_REASONS]})
     return results

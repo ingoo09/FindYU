@@ -21,3 +21,5 @@
 - [AI→프론트엔드] `CandidateCard`·상세에서 `rank`와 `match_reasons`를 표시한 뒤 E2E-03 화면을 확인해 주세요 / 현재 카드는 `matching_score`를 읽고 새 근거를 표시하지 않습니다 / 급함
 - [AI→PM] [AI 인계·측정표](measurements/ai-handoff.md)를 통합 기록에 연결해 주세요 / 지정 계정 실측과 mock 경로 측정을 구분해야 합니다 / 보통
 - [백엔드→프론트엔드] (2026-11-29) 등록 버튼(일반·수동 등록 모두) 제출 중 비활성화 / POST /items는 중복 요청을 거르지 않아 두 번 누르면 2건 저장됨 (E2E-02 "한 번만 저장") / 보통
+- [백엔드→AI] (2026-11-29) 처리 완료: `tests/test_baze_analyzer.py` 기대값 3건(기본 3.8, 500만 재시도, 429·503 즉시 실패), `gemini_embedding.py`·`search_adapter.validate_results`·`/items/analyze` 422·500의 오류 문구에서 외부·모델 원문 제거, 검색 기본값 `baze` 전환 / `feature/backend-baze-default` / 보통
+- [백엔드→PM] (2026-11-29) CLAUDE.md 3절 남은 일 1) 완료 표시: 검색 기본값 `baze` 전환·테스트 수정 (`feature/backend-baze-default`). 사진 검색 전체 시간은 AI가 `docs/measurements/ai-handoff.md`에 실측(Flash 5.5초, Argon 5.3초) / 보통
