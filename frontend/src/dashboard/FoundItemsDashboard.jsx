@@ -101,16 +101,39 @@ function ItemPhoto({ src, alt, className }) {
   );
 }
 
-function FoundTag({ item }) {
-  const foundAt = formatDateTime(item.occurred_at);
+// "IT관(E21)" → 건물 번호 E21과 이름 IT관으로 나눈다. 번호가 없으면 이름만.
+function splitPlace(location) {
+  const text = (location || "").trim();
+  const m = text.match(/^(.*?)\s*\(([A-Za-z]\d{1,3})\)\s*(.*)$/);
+  if (!m) return { code: null, name: text };
+  return { code: m[2].toUpperCase(), name: `${m[1]} ${m[3]}`.trim() || text };
+}
+
+function shortDateTime(value) {
+  const full = formatDateTime(value);
+  if (!full) return null;
+  const thisYear = `${new Date().getFullYear()}년 `;
+  return full.startsWith(thisYear) ? full.slice(thisYear.length) : full;
+}
+
+function FoundTag({ item, compact = false }) {
+  const { code, name } = splitPlace(item.location);
+  const foundAt = compact ? shortDateTime(item.occurred_at) : formatDateTime(item.occurred_at);
   return (
-    <div className="fyd-tag">
+    <div className={`fyd-tag ${code ? "has-code" : ""}`}>
       <span className="fyd-tag-hole" aria-hidden="true" />
-      <p className="fyd-tag-place">{item.location?.trim() || "장소 미입력"}</p>
-      <p className="fyd-tag-time">{foundAt ? `${foundAt} 습득` : "습득 시각 미입력"}</p>
+      {code && (
+        <span className="fyd-tag-code">{code}</span>
+      )}
+      <div className="fyd-tag-text">
+        <p className="fyd-tag-place">{name || "장소 미입력"}</p>
+        <p className="fyd-tag-time">{foundAt ? `${foundAt} 습득` : "습득 시각 미입력"}</p>
+      </div>
     </div>
   );
 }
+
+const CATEGORY_TONE = { 스마트폰: "phone", 이어폰: "earphone", 지갑: "wallet" };
 
 function ItemCard({ item, assetUrl, onOpen, isNew }) {
   const status = STATUS_LABELS[item.status];
@@ -124,7 +147,9 @@ function ItemCard({ item, assetUrl, onOpen, isNew }) {
           {isNew && <span className="fyd-new">방금 등록</span>}
         </div>
         <div className="fyd-card-body">
-          <span className="fyd-category">{item.category || "품목 미확인"}</span>
+          <span className={`fyd-category tone-${CATEGORY_TONE[item.category] || "etc"}`}>
+            {item.category || "품목 미확인"}
+          </span>
           <h3 className="fyd-card-title">{itemTitle(item)}</h3>
           {chips.length > 0 && (
             <ul className="fyd-chips">
@@ -134,7 +159,7 @@ function ItemCard({ item, assetUrl, onOpen, isNew }) {
             </ul>
           )}
         </div>
-        <FoundTag item={item} />
+        <FoundTag item={item} compact />
       </button>
     </li>
   );
@@ -219,7 +244,9 @@ function ItemDetail({ itemId, apiUrl, assetUrl, onBack }) {
           </div>
 
           <div className="fyd-detail-info">
-            <span className="fyd-category">{item.category || "품목 미확인"}</span>
+            <span className={`fyd-category tone-${CATEGORY_TONE[item.category] || "etc"}`}>
+              {item.category || "품목 미확인"}
+            </span>
             <h2 className="fyd-detail-title">{itemTitle(item)}</h2>
             {STATUS_LABELS[item.status] && (
               <p className={`fyd-status-line fyd-status-${item.status}`}>{STATUS_LABELS[item.status]}</p>
