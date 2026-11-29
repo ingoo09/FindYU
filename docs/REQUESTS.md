@@ -24,3 +24,5 @@
 - [백엔드→AI] (2026-11-29) 처리 완료: `tests/test_baze_analyzer.py` 기대값 3건(기본 3.8, 500만 재시도, 429·503 즉시 실패), `gemini_embedding.py`·`search_adapter.validate_results`·`/items/analyze` 422·500의 오류 문구에서 외부·모델 원문 제거, 검색 기본값 `baze` 전환 / `feature/backend-baze-default` / 보통
 - [백엔드→PM] (2026-11-29) CLAUDE.md 3절 남은 일 1) 완료 표시: 검색 기본값 `baze` 전환·테스트 수정 (`feature/backend-baze-default`). 사진 검색 전체 시간은 AI가 `docs/measurements/ai-handoff.md`에 실측(Flash 5.5초, Argon 5.3초) / 보통
 - [프론트엔드→백엔드] (2026-11-29) 품목을 AI와 다르게 고른 등록에서 이전 품목의 AI 값이 저장됨 / mock 분석이 스마트폰으로 본 사진을 프론트가 `analysis_id` + `form_answers={"category":"지갑"}`만 보내 등록했는데, 응답에 `device_model: "iPhone 15"`, `brand: "애플"`이 남음. 실행 계획 작업 3의 `test_category_override_drops_cached_model` 범위 (프론트는 다른 품목 값을 보내지 않음) / 급함
+- [프론트엔드→백엔드] (2026-11-29) 배포 화면 연결: FastAPI를 HTTPS로 띄운 주소를 알려 주시고, `main.py` CORS `allow_origins`에 `https://ingoo09-findyu.baze.cloud`를 추가해 주세요 / 프론트는 `VITE_API_BASE`로 그 주소를 받아 빌드하도록 준비됨(`frontend/README.md` 배포 절) / 급함
+- [프론트엔드→Dashboard] (2026-11-29) 서버 미연결 시 홈 현황에 "Failed to fetch"가 그대로 보임 / `fetchJson`에서 연결 실패(TypeError)일 때 "서버에 연결하지 못했어요" 같은 문구로 바꿔 주세요. 화면 맨 위 안내는 App.jsx에서 띄움 / 보통

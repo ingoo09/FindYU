@@ -1688,3 +1688,16 @@ main {
     flex-wrap: wrap;
   }
 }
+
+/* 서버 미연결 안내 (배포 화면에 백엔드가 아직 없을 때) */
+.server-notice {
+  border-bottom: 1px solid #f5d68a;
+  padding: 12px 20px;
+  background: #fff8e6;
+  color: #5c4a20;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: center;
+  word-break: keep-all;
+}

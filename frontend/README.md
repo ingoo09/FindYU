@@ -24,6 +24,23 @@ npm run dev
 
 브라우저: http://localhost:5173
 
+### 배포 (https://ingoo09-findyu.baze.cloud)
+
+배포 화면은 정적 화면만 올라가므로 백엔드는 따로 HTTPS로 떠 있어야 한다.
+
+1. 백엔드 HTTPS 주소를 받는다 (예: `https://findyu-api.example.com`, 끝에 `/` 없이).
+2. 백엔드 CORS 허용 목록에 `https://ingoo09-findyu.baze.cloud`가 있어야 한다.
+3. 주소를 넣고 빌드한다. 주소는 빌드 결과에 박히므로 바꾸면 다시 빌드·게시해야 한다.
+
+```bash
+cd frontend
+VITE_API_BASE=https://findyu-api.example.com npm run build
+# Windows PowerShell: $env:VITE_API_BASE="https://findyu-api.example.com"; npm.cmd run build
+```
+
+- 사진 주소(`/uploads/...`)도 같은 백엔드 주소 기준으로 바뀐다.
+- 백엔드에 연결되지 않으면 화면 맨 위에 "서버에 연결되지 않아 지금은 화면만 볼 수 있어요" 안내가 뜬다.
+
 ## API 연동
 
 ### POST /items/analyze
