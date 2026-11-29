@@ -9,10 +9,11 @@
 물품 하나당 순서 (습득자 화면과 같은 API):
   1) POST /items/analyze  사진 2장 → 등록 분석 1회 (서버의 FINDYU_REGISTRATION_ANALYZER_MODE)
   2) POST /items          같은 사진 + analysis_id + 사람 값(form_answers) → 분석 재호출 없음
-     - 사람 값: 품목(CSV), 휴대폰 케이스·이어폰 보호커버 "없음", brand(CSV에 값이 있을 때만)
+     - 사람 값: 품목, cover(휴대폰 케이스·이어폰 보호커버 있음/없음), brand — CSV에 값이 있을 때만
   3) 서버 백그라운드가 사진 임베딩 1회 시도 (서버의 FINDYU_SEARCH_ANALYZER_MODE가 baze일 때 게이트웨이 호출)
 
-CSV 열: key,category,photo1,photo2,location,occurred_at,brand,answer,search_photo
+CSV 열: key,category,photo1,photo2,location,occurred_at,brand,answer,search_photo[,cover]
+- cover 열은 선택. 비어 있거나 열이 없으면 AI 값을 그대로 둔다 (지갑은 해당 항목 없음)
 - 분석이 실패(429·5xx 등)하면 재시도하지 않고 멈춘다. 이미 등록된 물품은 출력된 목록으로 확인한다.
 - --answer-key: answer=Y인 물품의 key·등록 ID·search_photo를 CSV로 저장 (사진 파일은 복사하지 않음)
 """
@@ -28,7 +29,7 @@ import httpx
 
 CATEGORY_PHONE = "스마트폰"
 CATEGORY_EARPHONE = "이어폰"
-NO = "없음"
+COVER_CHOICES = ("있음", "없음")
 REQUIRED_COLUMNS = ("key", "category", "photo1", "photo2", "location", "occurred_at", "brand", "answer", "search_photo")
 
 
@@ -39,6 +40,12 @@ def load_rows(csv_path: Path) -> list[dict]:
         if missing:
             raise ValueError(f"CSV에 열이 없습니다: {missing}")
         rows = [{k: (v or "").strip() for k, v in row.items()} for row in reader]
+    for row in rows:
+        row.setdefault("cover", "")
+        if row["cover"] and row["cover"] not in COVER_CHOICES:
+            raise ValueError(f"{row['key']}: cover는 {COVER_CHOICES} 중 하나여야 합니다 ({row['cover']})")
+        if row["cover"] and row["category"] not in (CATEGORY_PHONE, CATEGORY_EARPHONE):
+            raise ValueError(f"{row['key']}: cover는 스마트폰·이어폰에만 쓸 수 있습니다")
     keys = [r["key"] for r in rows]
     duplicated = sorted({k for k in keys if keys.count(k) > 1})
     if duplicated:
@@ -58,10 +65,10 @@ def missing_photos(rows: list[dict], photo_dir: Path) -> list[str]:
 def human_answers(row: dict) -> dict:
     """사람이 정한 값. 사람 값이 AI 값보다 우선한다 (AGENTS.md 7-4)."""
     answers = {"category": row["category"]}
-    if row["category"] == CATEGORY_PHONE:
-        answers["has_case"] = NO
-    elif row["category"] == CATEGORY_EARPHONE:
-        answers["has_cover"] = NO
+    if row["cover"] and row["category"] == CATEGORY_PHONE:
+        answers["has_case"] = row["cover"]
+    elif row["cover"] and row["category"] == CATEGORY_EARPHONE:
+        answers["has_cover"] = row["cover"]
     if row["brand"]:
         answers["brand"] = row["brand"]
     return answers

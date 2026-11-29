@@ -19,11 +19,11 @@ import models
 from database import SessionLocal
 
 TOOL = Path(__file__).resolve().parents[1] / "tools" / "seed_demo.py"
-HEADER = "key,category,photo1,photo2,location,occurred_at,brand,answer,search_photo\n"
+HEADER = "key,category,photo1,photo2,location,occurred_at,brand,answer,search_photo,cover\n"
 ROWS = (
-    "phone_1,스마트폰,p1.jpg,p2.jpg,중앙도서관,2026-11-29 09:10,,Y,p_search.jpg\n"
-    "earbuds_1,이어폰,e1.jpg,e2.jpg,IT관(E21),2026-11-29 09:20,애플,N,\n"
-    "wallet_1,지갑,w1.jpg,w2.jpg,IT관(E21),2026-11-29 09:30,,N,\n"
+    "phone_1,스마트폰,p1.jpg,p2.jpg,중앙도서관,2026-11-29 09:10,,Y,p_search.jpg,없음\n"
+    "earbuds_1,이어폰,e1.jpg,e2.jpg,IT관(E21),2026-11-29 09:20,애플,N,,있음\n"
+    "wallet_1,지갑,w1.jpg,w2.jpg,IT관(E21),2026-11-29 09:30,,N,,\n"
 )
 
 
@@ -49,12 +49,30 @@ def demo(tmp_path):
 
 
 def test_human_answers_by_category(tool):
-    row = {"category": "스마트폰", "brand": ""}
+    row = {"category": "스마트폰", "brand": "", "cover": "없음"}
     assert tool.human_answers(row) == {"category": "스마트폰", "has_case": "없음"}
-    row = {"category": "이어폰", "brand": "애플"}
-    assert tool.human_answers(row) == {"category": "이어폰", "has_cover": "없음", "brand": "애플"}
-    row = {"category": "지갑", "brand": ""}
+    row = {"category": "이어폰", "brand": "애플", "cover": "있음"}
+    assert tool.human_answers(row) == {"category": "이어폰", "has_cover": "있음", "brand": "애플"}
+    row = {"category": "이어폰", "brand": "", "cover": ""}  # 비어 있으면 AI 값 유지
+    assert tool.human_answers(row) == {"category": "이어폰"}
+    row = {"category": "지갑", "brand": "", "cover": ""}
     assert tool.human_answers(row) == {"category": "지갑"}
+
+
+def test_load_rows_validates_cover(tool, tmp_path):
+    path = tmp_path / "bad.csv"
+    path.write_text(HEADER + "wallet_1,지갑,w1.jpg,w2.jpg,IT관(E21),,,N,,있음\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="스마트폰·이어폰"):
+        tool.load_rows(path)
+    path.write_text(HEADER + "phone_1,스마트폰,p1.jpg,p2.jpg,IT관(E21),,,N,,몰라\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="cover"):
+        tool.load_rows(path)
+
+
+def test_cover_column_is_optional(tool, tmp_path):
+    path = tmp_path / "old.csv"
+    path.write_text(HEADER.replace(",cover", "") + "phone_1,스마트폰,p1.jpg,p2.jpg,IT관(E21),,,N,\n", encoding="utf-8")
+    assert tool.human_answers(tool.load_rows(path)[0]) == {"category": "스마트폰"}
 
 
 def test_occurred_at_iso(tool):
@@ -100,7 +118,7 @@ def test_register_rows_end_to_end_with_mock_server(tool, demo, tmp_path, monkeyp
         assert phone.has_case is False and phone.location == "중앙도서관"
         assert phone.occurred_at.isoformat(timespec="minutes") == "2026-11-29T09:10"
         assert len(phone.images) == 2
-        assert earbuds.has_case is False
+        assert earbuds.has_case is True
         assert (earbuds.manufacturer or earbuds.brand) == "애플"
     finally:
         db.close()
