@@ -91,19 +91,21 @@ class GatewayEmbedder:
                 headers={"Authorization": f"Bearer {api_key}"},
                 json=body,
             )
+        # 오류 메시지는 API 응답(detail)·로그로 나가므로 외부 응답 원문·예외 문자열(주소 등)을 넣지 않는다.
+        # 상태 코드·예외 종류만 남긴다 (공통 명세 2절)
         except Exception as exc:  # 네트워크 오류, 시간 초과
-            raise EmbeddingError(f"임베딩 호출 실패: {type(exc).__name__}: {exc}") from exc
+            raise EmbeddingError(f"임베딩 호출 실패 ({type(exc).__name__})") from None
 
+        if response.status_code == 401:
+            raise EmbeddingError("임베딩 API 키가 유효하지 않습니다 (401).")
         if response.status_code >= 400:
-            raise EmbeddingError(
-                f"임베딩 API 오류 ({response.status_code}): {response.text.strip()[:300]}"
-            )
+            raise EmbeddingError(f"임베딩 API 오류 ({response.status_code})")
         try:
             payload = response.json()
             rows = sorted(payload["data"], key=lambda row: row.get("index", 0))
             vectors = [[float(v) for v in row["embedding"]] for row in rows]
-        except (ValueError, KeyError, TypeError) as exc:
-            raise EmbeddingError(f"임베딩 응답 형식이 다릅니다: {response.text[:300]}") from exc
+        except (ValueError, KeyError, TypeError):
+            raise EmbeddingError("임베딩 응답 형식이 다릅니다.") from None
 
         if len(vectors) != len(images):
             raise EmbeddingError(f"임베딩 개수가 다릅니다 (보냄 {len(images)}, 받음 {len(vectors)})")

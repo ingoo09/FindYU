@@ -75,7 +75,7 @@ REGISTRATION_ANALYZER_MODE = os.getenv(
     "baze",
 ).lower()
 # search_analyzer_mode: "baze"(게이트웨이 임베딩 + Gemini 비교) | "mock"(기본, API 호출 없음) | "local"(기존 DINOv2·SigLIP2)
-# 기본값은 AI의 search_analyzer.py가 병합될 때까지 mock (search_adapter.DEFAULT_MODE)
+# 기본값은 baze (search_adapter.DEFAULT_MODE). 개발·테스트는 .env에서 mock
 # baze·mock에서는 로컬 검색 모델을 불러오지 않는다
 SEARCH_ANALYZER_MODE = (
     os.getenv("FINDYU_SEARCH_ANALYZER_MODE", "").strip().lower() or search_adapter.DEFAULT_MODE
@@ -1151,16 +1151,14 @@ async def analyze_item_image(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         logger.exception("등록 분석 실패")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Vision-Language analysis failed: {exc}",
-        ) from exc
+        # 예외 문자열에 외부 응답·경로가 섞일 수 있어 응답에는 넣지 않는다 (서버 로그에만)
+        raise HTTPException(status_code=500, detail="등록 분석 중 오류가 발생했습니다.") from exc
 
     if not any(result.get(key) for key in ("category", "color", "brand", "features")):
-        raw_output = result.get("_raw_output") or {}
+        # 모델 응답 원문은 응답에 넣지 않는다 (공통 명세 2절)
         raise HTTPException(
             status_code=422,
-            detail=f"VLM 응답은 받았지만 등록 정보를 추출하지 못했습니다. 원문: {raw_output}",
+            detail="분석 응답은 받았지만 등록 정보를 추출하지 못했습니다. 직접 입력해 등록할 수 있습니다.",
         )
 
     result.pop("_raw_output", None)

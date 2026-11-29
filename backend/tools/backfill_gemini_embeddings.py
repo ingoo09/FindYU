@@ -9,8 +9,8 @@
 - 대상: item_type=found, status != analysis_failed, 사진 임베딩이 없거나 지금 모델과 다른 모델로 만든 것
   (수동 등록 중 임베딩 실패, v8 이전 물품 등)
 - 모델은 서버와 같은 설정을 쓴다 (FINDYU_SEARCH_ANALYZER_MODE, FINDYU_EMBEDDING_MODEL, FINDYU_EMBEDDING_DIMENSIONS)
-  - baze: 게이트웨이 호출 (사진 --batch장씩 한 번에)
-  - mock: API 호출 없음 (기본값. 게이트웨이로 채우려면 FINDYU_SEARCH_ANALYZER_MODE=baze로 실행)
+  - baze: 게이트웨이 호출 (사진 --batch장씩 한 번에). 코드 기본값 (.env에 모드가 없을 때)
+  - mock: API 호출 없음 (.env 개발 설정. 게이트웨이로 채우려면 FINDYU_SEARCH_ANALYZER_MODE=baze로 실행)
   - local: 필요 없음 (DINOv2는 서버가 처리)
 - 실패한 묶음은 재시도하지 않고 비워 둔다. API 키는 출력하지 않는다.
 """

@@ -89,7 +89,7 @@ def test_defaults_and_status_never_exposes_key(monkeypatch):
     monkeypatch.setenv("FINDYU_BAZE_BASE_URL", "")
     status = ba.config_status()
     assert status["ready"] is True
-    assert status["model"] == "gemini-3.5-flash"
+    assert status["model"] == "gemini-3.8-flash"  # 명세 개발 기본값 (AI #22)
     assert status["base_url"] == "https://factchat-cloud.mindlogic.ai/v1/gateway"
     assert "secret-value" not in json.dumps(status)
 
@@ -156,8 +156,9 @@ def test_empty_or_bad_response(env, response):
 
 
 def test_retries_transient_errors_then_succeeds(env):
+    # 등록 분석은 일시적 오류(500 등·네트워크)만 재시도한다. 429·503은 아래 테스트처럼 즉시 실패
     analyzer, http = _analyzer(
-        FakeResponse(503, None, text="busy"),
+        FakeResponse(500, None, text="busy"),
         RuntimeError("connection reset"),
         _ok(json.dumps(_payload(), ensure_ascii=False)),
     )
@@ -165,11 +166,14 @@ def test_retries_transient_errors_then_succeeds(env):
     assert len(http.calls) == 3
 
 
-def test_quota_error_keeps_status_code_after_retries(env):
-    analyzer, http = _analyzer(*[FakeResponse(429, None, text="quota") for _ in range(3)])
-    with pytest.raises(AnalyzerError, match="429"):
+@pytest.mark.parametrize("status", [429, 503])
+def test_quota_and_unavailable_fail_immediately_with_status(env, status):
+    # AGENTS.md 8절: 429/503은 반복 재시도하지 않는다. 상태 코드는 오류 메시지에 남기고 응답 원문은 넣지 않음
+    analyzer, http = _analyzer(*[FakeResponse(status, None, text="upstream raw body") for _ in range(3)])
+    with pytest.raises(AnalyzerError, match=str(status)) as info:
         analyzer.analyze([_image()])
-    assert len(http.calls) == ba.RETRY_ATTEMPTS
+    assert len(http.calls) == 1
+    assert "upstream raw body" not in str(info.value)
 
 
 def test_auth_error_is_not_retried(env):

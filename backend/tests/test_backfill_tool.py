@@ -82,5 +82,5 @@ def test_local_mode_needs_nothing(tool, monkeypatch, capsys):
 
 def test_default_mode_follows_server_default(tool, monkeypatch, capsys):
     monkeypatch.delenv("FINDYU_SEARCH_ANALYZER_MODE", raising=False)
-    assert tool.main(["--dry-run"]) == 0
-    assert "모드: mock" in capsys.readouterr().out
+    assert tool.main(["--dry-run"]) == 0  # dry-run은 baze여도 API를 부르지 않는다
+    assert "모드: baze" in capsys.readouterr().out  # search_adapter.DEFAULT_MODE (2026-11-29 전환)

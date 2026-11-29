@@ -45,6 +45,9 @@ cd ../frontend && npm install && npm run dev   # http://localhost:5173 (백엔�
 | 환경 | 부트캠프 키 사용, `FINDYU_BAZE_BASE_URL=https://api.baze.co/v1/gateway`. 10:16 사용자가 터미널에서 `gemini-3.8-flash`·`gemini-4-argon`·`gemini-embedding-2` 모두 HTTP 200 확인 |
 | `.env.example` | 부트캠프 게이트웨이 주소(`api.baze.co`)를 켜고 학교 팩트챗 주소는 주석으로 남김. Flash(개발)·Argon(실사용) 전환 줄 추가 |
 | baze 검색 경로 미리 확인 | `tests/test_search_baze_flow.py`: 계약대로 동작하는 가짜 `search_analyzer`를 넣어 `/search` → 어댑터 → `compare`까지 끝까지 실행 (보내는 키, 사진 1024px JPEG, 모델 순서·근거 반영, 후보 0건 미호출, 목록 밖·중복 ID 502, 오류 502/503, 모듈 없음 503). 백엔드 쪽 버그는 나오지 않음. 실제 모듈이 병합되면 `compare(query, candidates)` 형태를 검사하는 테스트가 자동으로 실행됨(지금은 skip) |
+| 검색 기본값 `baze` 전환 | AI `search_analyzer.py`가 #22로 병합돼 `search_adapter.DEFAULT_MODE="baze"`. 개발·테스트는 `.env`·conftest에서 `mock`. 실호출 확인은 AI가 지정 계정으로 완료 (`docs/measurements/ai-handoff.md`: 사진 검색 Flash 5.5초·Argon 5.3초, 자연어 4.4초, 정답 1위) |
+| 오류 문구 원문 제거 (AI 요청) | `gemini_embedding.py`(네트워크·상태·형식 오류), `search_adapter.validate_results`, `/items/analyze` 422·500 응답 `detail`에 외부 응답·모델 출력 원문을 넣지 않고 상태 코드·이유만. `tests/test_baze_analyzer.py` 기대값 3건 갱신 (기본 3.8, 429·503 즉시 실패) |
+| 이전 기록 (아래 줄은 오전 기준) | AI 모듈 병합 전 상태 |
 | 남은 일 | AI의 `search_analyzer.py` 아직 원격 브랜치에 없음 (2026-11-29 오전 확인) → 병합 후 검색 기본값 `baze` 전환·전체 시간 측정, Argon 확인(E2E-05), 시연 데이터 백필 |
 
 ### 2-1. 2026-11-25
