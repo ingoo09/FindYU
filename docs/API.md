@@ -181,7 +181,7 @@
 - **수정 없이 등록해도 된다.** `form_answers` 없이 `analysis_id`만 보내면 AI 값이 그대로 저장된다.
 - 항목은 품목별로 검증한다. 품목은 `form_answers.category` → 분석 결과의 품목 순으로 정한다. 그 품목의 항목이 아니거나 선택지에 없는 값은 400.
   - 예: `{"category": "스마트폰", "wallet_type": "반지갑"}` → `400 'wallet_type'는 품목 '스마트폰'의 항목이 아닙니다.`
-- 사람이 품목을 AI와 다르게 고르면, AI의 다른 품목 전용 값(예: 지갑 종류)은 저장하지 않는다.
+- **사람이 품목을 AI와 다르게 고르면 AI 값은 색상만 쓴다** (2026-11-29, 아래 "품목을 바꾼 경우"). 품목을 `"모르겠음"`으로 두면 AI 품목과 AI 값을 그대로 쓴다.
 - 브랜드는 사람이 고른 선택지가 AI 값과 같으면 더 구체적인 AI 값을 둔다 (사람 "삼성" + AI "삼성전자" → "삼성전자").
 - 사람이 고른 항목에는 AI 확신도를 저장하지 않는다.
 
@@ -221,6 +221,49 @@ curl -F item_type=found \
 ```
 
 (응답은 주요 필드만 표시. `status`는 검색 임베딩 계산이 끝나면 `registered`가 된다)
+
+### 품목을 바꾼 경우 (2026-11-29)
+
+AI가 다른 물건을 본 것이므로, 사람이 고른 품목과 AI 품목이 다르면 아래 AI 값을 **저장하지 않는다.** 미리 분석한 결과(`analysis_id`)를 쓰는 경우와 등록 후 백그라운드에서 분석하는 경우 모두 같다. 요청 형식은 바뀌지 않는다.
+
+| AI 값 | 처리 |
+|---|---|
+| `color` | 사람이 고르지 않았으면 AI 값을 쓴다 (품목과 무관한 외형) |
+| `manufacturer`·`brand`, `device_model`, `device_model_candidates`, `identification_level`, `verification_needed` | 버림 |
+| 품목 전용 항목 `has_case`·`has_card_wallet`·`earphone_components`·`wallet_type`·`material`·`wallet_closure` | 버림. 휴대폰 "케이스 있음"이 이어폰 "보호커버 있음"(같은 `has_case`)으로 바뀌지 않게 한다 |
+| 특징 설명 `features` → `description` | 버림 (다른 물건을 설명하는 문장이므로). 사람이 `description`을 보내면 그 값을 저장 |
+
+예: AI는 휴대폰(애플·iPhone 14·케이스 있음·검정)으로 봤고 사람은 지갑을 고름
+
+```bash
+curl -F item_type=found \
+     -F image=@wallet_out.jpg -F extra_images=@wallet_open.jpg \
+     -F analysis_id=95f1d425aa3a422e97dc935941c9648a \
+     --form-string 'form_answers={"category":"지갑"}' \
+     http://127.0.0.1:8000/items
+```
+
+`GET /items/{id}` (주요 필드만)
+
+```json
+{
+  "id": 13,
+  "status": "registered",
+  "category": "지갑",
+  "color": "검정",
+  "manufacturer": null,
+  "brand": null,
+  "device_model": null,
+  "device_model_candidates": [],
+  "identification_level": null,
+  "has_case": null,
+  "verification_needed": [],
+  "description": null,
+  "form_values": {"category": "지갑", "wallet_type": "모르겠음", "material": "모르겠음",
+                  "color": "검정", "wallet_closure": "모르겠음"},
+  "field_sources": {"category": "human", "color": "ai"}
+}
+```
 
 ---
 
@@ -509,12 +552,12 @@ curl -F item_type=found -F image=@back.jpg -F extra_images=@side.jpg \
 |---|---|---|
 | `FINDYU_REGISTRATION_ANALYZER_MODE` | `baze` / `gemini` / `mock` / `vlm` | `baze` |
 | `FINDYU_SEARCH_ANALYZER_MODE` | `baze`(게이트웨이 임베딩 + 검색 어댑터) / `mock`(API 호출 없음, 테스트·개발) / `local`(기존 DINOv2·SigLIP2) | **`mock`** (`search_analyzer.py` 병합 전까지) |
-| `BAZE_API_KEY`, `FINDYU_BAZE_BASE_URL`, `FINDYU_BAZE_MODEL` | 등록 분석과 검색 비교가 함께 쓴다 | |
+| `BAZE_API_KEY`, `FINDYU_BAZE_BASE_URL`, `FINDYU_BAZE_MODEL` | 등록 분석·검색 비교·사진 임베딩이 함께 쓴다. 주소는 키를 발급받은 곳과 맞춘다 (부트캠프 키 `https://api.baze.co/v1/gateway`, 학교 팩트챗 키 `https://factchat-cloud.mindlogic.ai/v1/gateway`). 모델은 개발 `gemini-3.8-flash`, 실사용 `gemini-4-argon` | 주소: 팩트챗 주소, 모델: `gemini-3.5-flash` (코드 기본값, AI 담당에 변경 요청함) |
 | `FINDYU_EMBEDDING_MODEL` | 사진 임베딩 모델 | `gemini-embedding-2` |
 | `FINDYU_EMBEDDING_DIMENSIONS` | 임베딩 차원 | `256` |
 | `FINDYU_EMBEDDING_TIMEOUT` | 임베딩 요청 제한 시간(초) | `60` |
 | `FINDYU_DB_PATH`, `FINDYU_UPLOAD_DIR` | DB 파일·업로드 폴더 위치 (테스트용) | `backend/findyu.db`, `backend/uploads` |
 
-- `baze` 검색은 AI 담당의 `backend/search_analyzer.py`가 있어야 동작한다 (없으면 503). 그래서 병합 전까지 기본값은 `mock`이고, 병합되면 백�d가 기본값을 `baze`로 바꾼다 (`search_adapter.DEFAULT_MODE`).
+- `baze` 검색은 AI 담당의 `backend/search_analyzer.py`가 있어야 동작한다 (없으면 503). 그래서 병합 전까지 기본값은 `mock`이고, 병합되면 백엔드가 기본값을 `baze`로 바꾼다 (`search_adapter.DEFAULT_MODE`).
 - `mock` 검색은 사진 임베딩도 API 없이 만들기 때문에, mock으로 저장된 임베딩은 `baze`로 바꾼 뒤 "없음"으로 취급된다 (모델이 다름). 필요하면 백필 도구로 다시 채운다.
 - 테스트(`pytest`)는 `tests/conftest.py`가 임시 DB·업로드 폴더와 `mock` 모드를 정한다. 실제 DB와 API를 쓰지 않는다.
