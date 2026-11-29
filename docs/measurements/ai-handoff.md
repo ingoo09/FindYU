@@ -51,6 +51,20 @@
 
 **통합 인계:** 실호출 이후 확인한 `main`은 `4144271`(PR #20)이며 AI 검색 모듈은 아직 없다. 이 `main`의 임시 복사본에 AI 변경을 겹친 뒤 품목 수정·검색 연결·AI 계약 테스트 **43건 통과**(외부 호출 없음). PM은 AI 변경의 통합 방식을 결정하고, 백엔드는 병합 후 검색 기본값·구 기대값 3건을 갱신한다. 브라우저 카드의 순위·근거 표시와 승인된 실물 사진 시연은 별도 인수 대상이다.
 
+### PM 검토용 통합 브랜치
+
+`feature/ai-main-review`의 `e4a61cd`는 `main`(`4144271`, #20)과 AI 결과(`ddf8d41`)를 충돌 없이 합친 검토 커밋이다. #18은 문서 PR로 `AI`에 병합됐고, 구현 PR #19는 미병합 종료 상태다. 이 검토 커밋은 `main` 병합을 뜻하지 않는다.
+
+이 커밋에서 `backend/` 기준 `PYTHONPATH=. python -m pytest tests scripts/test_search_analyzer.py -q`로 **315 통과 / 3 실패**. 실호출은 반복하지 않았다. 기존 3개 외에 새 실패는 없었다. 백엔드 담당자가 `tests/test_baze_analyzer.py`에서 확인할 기대값은 다음과 같다.
+
+| 실패한 테스트 | 새 계약에 맞출 내용 |
+|---|---|
+| `test_defaults_and_status_never_exposes_key` | 빈 모델 설정의 기대값을 `gemini-3.8-flash`로 변경. 키 미노출 검사는 유지. |
+| `test_retries_transient_errors_then_succeeds` | 등록의 일시적 오류 재시도 검사는 재시도 대상인 500으로 수행. 503은 즉시 실패하는 별도 사례. |
+| `test_quota_error_keeps_status_code_after_retries` | 등록 429·503은 1회만 요청하고 해당 상태를 보존한 `AnalyzerError`인지 확인. |
+
+PM이 통합 경로를 확정하면 백엔드는 위 테스트와 모드 설명을 맞추고, 프론트는 `rank`·`match_reasons` 표시를 브라우저에서 확인한다.
+
 ### 선행 모의 검증 (실제 Gemini 호출 없음)
 
 | 시험 (각 1건) | 모드 / 실제 모델 | 정답 → 반환 ID | 선별: 벡터 + 순서 | 임베딩 / 비교 / 검색 전체(ms) | 결과 |
