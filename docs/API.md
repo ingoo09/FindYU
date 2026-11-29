@@ -4,6 +4,12 @@
 - [물품 목록](#get-items--물품-목록) · [장소 선택지](#get-itemslocations--장소-필터-선택지) · [검색 점수 (local 모드)](#검색-점수-similarity_score-2026-11-25-변경)
 - 체크 폼: [form-schema](#get-form-schema) · [등록 분석](#post-itemsanalyze) · [등록](#post-items-추가된-필드) · [검색](#post-search-추가된-필드)
 
+## 화면 주소 허용 (CORS, 2026-11-29)
+
+- 허용: `http://localhost:5173`, `http://127.0.0.1:5173`, **`https://ingoo09-findyu.baze.cloud`(배포 화면)**
+- 시연 중 다른 화면 주소가 필요하면 서버 실행 때 `FINDYU_CORS_ORIGINS`에 쉼표로 추가한다 (예: `FINDYU_CORS_ORIGINS=https://a.example.com`). 기본 목록은 항상 유지된다
+- 배포 화면은 `VITE_API_BASE=<백엔드 HTTPS 주소>`로 빌드한다 (`frontend/README.md` 배포 절)
+
 ## 체크 폼
 
 등록·검색 화면의 **품목별 체크 폼**과 관련된 API를 정리한다. 챗봇처럼 하나씩 묻지 않고, 품목별 항목과 선택지를 한 화면에 보여준다.

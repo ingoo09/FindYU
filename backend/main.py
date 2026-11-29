@@ -87,9 +87,22 @@ app = FastAPI(title="FindYU Backend - Midterm Demo")
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
+# 화면 주소 허용 목록: 로컬 개발 + 배포 화면. 시연 중 다른 주소가 필요하면 FINDYU_CORS_ORIGINS(쉼표 구분)로 추가
+DEFAULT_CORS_ORIGINS = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://ingoo09-findyu.baze.cloud",
+)
+
+
+def cors_origins() -> list[str]:
+    extra = [o.strip().rstrip("/") for o in os.getenv("FINDYU_CORS_ORIGINS", "").split(",") if o.strip()]
+    return list(dict.fromkeys([*DEFAULT_CORS_ORIGINS, *extra]))
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
