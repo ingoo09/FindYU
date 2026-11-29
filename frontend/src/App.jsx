@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import FindYUHome from "./dashboard/FindYUHome.jsx";
+import {BrandMark, Icon} from './Icons.jsx';
 
-// 배포 시 백엔드 HTTPS 주소를 빌드 환경 변수 VITE_API_BASE로 넣는다 (예: https://findyu-api.example.com)
-// 비워 두면 개발 서버 프록시(/api)를 쓴다. 끝의 / 는 떼어 낸다
+// 배포 환경의 백엔드 주소와 개발 환경의 프록시를 모두 지원한다.
 const API_BASE = (import.meta.env.VITE_API_BASE || "/api").trim().replace(/\/+$/, "");
 const MAX_REGISTER_IMAGES = 5; // 백엔드 gemini_analyzer.MAX_IMAGES와 같게 유지
 const BASE_REGISTER_IMAGES = 2; // 기본 사진 2장이 있어야 분석·등록. 나머지 3장은 보완 사진
@@ -75,6 +75,10 @@ function Field({ label, hint, children }) {
       {hint ? <span className="field-hint">{hint}</span> : null}
     </label>
   );
+}
+
+function PhotoPicker({multiple, fileName, ...props}) {
+  return <span className="photo-picker"><input {...props} type="file" multiple={multiple} accept="image/png,image/jpeg,image/webp"/><span className="picker-label"><Icon name="plus" size={16}/>사진 선택</span><span className="picker-name">{fileName || '선택한 사진 없음'}</span></span>;
 }
 
 function StatusPill({ status }) {
@@ -229,6 +233,7 @@ function MatchDashboard({ candidate, rank, labels = {}, onClose }) {
 // "모르겠음" = 답하지 않음 (등록: AI 값 사용 / 검색: 그 항목으로 거르지 않음)
 // ---------------------------------------------------------
 const UNKNOWN = "모르겠음";
+const OTHER = "기타";
 
 function useFormSchema() {
   const [schema, setSchema] = useState(null);
@@ -242,7 +247,7 @@ function useFormSchema() {
         return response.json();
       })
       .then((data) => {
-        if (active) setSchema(data);
+        if (active) setSchema({ ...data, category_field: { ...data.category_field, options: data.categories } });
       })
       .catch(() => {
         if (active) setError("체크 항목을 불러오지 못했습니다. 백엔드 연결을 확인해주세요.");
@@ -280,15 +285,14 @@ function fieldLabelMap(schema) {
 
 function ChipGroup({ label, options, value, aiValue, onSelect }) {
   return (
-    <div className="chip-group" role="radiogroup" aria-label={label}>
+    <div className="chip-group" role="group" aria-label={label}>
       {options.map((option) => {
         const selected = value === option;
         return (
           <button
             key={option}
             type="button"
-            role="radio"
-            aria-checked={selected}
+            aria-pressed={selected}
             className={`chip ${selected ? "selected" : ""} ${option === UNKNOWN ? "unknown" : ""}`}
             onClick={() => onSelect(option)}
           >
@@ -323,8 +327,9 @@ function CheckFields({ fields, values, onChange, ai = {}, touched = {} }) {
               <>
                 <input
                   className="check-text"
+                  aria-label={field.label} name={field.key} autoComplete="off"
                   value={value === UNKNOWN ? "" : value}
-                  placeholder="모르면 비워 두세요"
+                  placeholder="모르면 비워 두세요…"
                   onChange={(event) => onChange(field.key, event.target.value.trim() ? event.target.value : UNKNOWN)}
                 />
                 <ChipGroup
@@ -395,26 +400,23 @@ function validFor(field, value) {
   return (field.options || []).includes(value);
 }
 
-function CaptureGuide({ category }) {
-  const known = CAPTURE_GUIDE[category];
-  const entries = known ? [[category, known]] : Object.entries(CAPTURE_GUIDE);
-
+function CaptureGuide() {
   return (
-    <div className="capture-guide">
-      <strong>{known ? `${category} 촬영 가이드` : "품목별 촬영 가이드"}</strong>
+    <section className="photo-guide" aria-labelledby="photo-guide-title">
+      <h2 id="photo-guide-title"><Icon name="camera" size={18}/>품목별 촬영 가이드</h2>
       <ul>
-        {entries.map(([name, [first, second]]) => (
+        {Object.entries(CAPTURE_GUIDE).map(([name, [first, second]]) => (
           <li key={name}>
-            {known ? null : <b>{name}</b>}
-            <span>① {first}</span>
-            <span>② {second}</span>
+            <strong>{name}</strong>
+            <div className="photo-guide-angles">
+              <span>① {first}</span>
+              <span>② {second}</span>
+            </div>
           </li>
         ))}
       </ul>
-      <span className="capture-guide-note">
-        기본 사진 2장은 꼭 필요하고, 다른 각도는 보완 사진으로 3장까지 더 올릴 수 있어요. {CAPTURE_PRIVACY_NOTE}
-      </span>
-    </div>
+      <p><strong className="guide-note-tag">참고사항</strong>{' '}기본 사진 2장은 꼭 필요하고, 다른 각도는 보완 사진으로 3장까지 더 올릴 수 있어요. {CAPTURE_PRIVACY_NOTE}</p>
+    </section>
   );
 }
 
@@ -452,14 +454,14 @@ function RoleBanner({ tone, who, title, body, onHome }) {
   );
 }
 
-function RegisterView({ onGoSearch, onHome }) {
+function RegisterView({ onGoSearch, onHome, isDemo }) {
   const [schema, schemaError] = useFormSchema();
   const schemaRef = useRef(null);
   schemaRef.current = schema;
   const [form, setForm] = useState({ description: "", location: "", occurredAt: "" });
   // 첫 번째 사진이 대표 사진(검색 기준). 앞의 2장이 기본 사진, 나머지는 보완 사진
   const [images, setImages] = useState([]); // [{ file, url }]
-  const [answers, setAnswers] = useState({ category: UNKNOWN });
+  const [answers, setAnswers] = useState({ category: OTHER });
   const [touched, setTouched] = useState({});
   const touchedRef = useRef({});
   const [analysis, setAnalysis] = useState({ status: "idle", data: null, imagesKey: "" });
@@ -498,7 +500,7 @@ function RegisterView({ onGoSearch, onHome }) {
   function resetChecks() {
     touchedRef.current = {};
     setTouched({});
-    setAnswers({ category: UNKNOWN });
+    setAnswers({ category: OTHER });
     setAnalysis({ status: "idle", data: null, imagesKey: "" });
   }
 
@@ -544,7 +546,8 @@ function RegisterView({ onGoSearch, onHome }) {
         const result = data.check_form;
         setAnswers((current) => {
           const done = touchedRef.current;
-          const category = done.category ? current.category : result.category.ai_value || UNKNOWN;
+          const suggested = result.category.ai_value;
+          const category = done.category ? current.category : (!suggested || suggested === UNKNOWN ? OTHER : suggested);
           const next = { category };
           const aiFields = category === result.category.ai_value ? result.fields : [];
           fieldsFor(schemaRef.current, category).forEach((field) => {
@@ -657,7 +660,7 @@ function RegisterView({ onGoSearch, onHome }) {
     // AI 분석이 없는 경우: 선택된 값은 모두 사람이 고른 값이다
     const fields = fieldsFor(schema, answers.category);
     const result = {};
-    if (answers.category && answers.category !== UNKNOWN && (!useAnalysis || touched.category)) {
+    if (!useAnalysis || touched.category || answers.category !== aiCategory) {
       result.category = answers.category;
     }
     fields.forEach((field) => {
@@ -685,15 +688,12 @@ function RegisterView({ onGoSearch, onHome }) {
         message: `기본 사진 ${BASE_REGISTER_IMAGES}장을 올려 주세요. 지금 ${images.length}장이에요.`,
         error: true,
       });
+      document.querySelector('[name="foundPhotos"]')?.focus();
       return;
     }
 
     const useAnalysis = analysis.status === "done" && analysis.imagesKey === imagesKey;
     const manual = mode === "manual";
-    if (manual && answers.category === UNKNOWN) {
-      setState({ loading: false, message: "직접 등록하려면 품목을 골라 주세요.", error: true });
-      return;
-    }
 
     // 직접 등록을 고르면 진행 중인 분석은 취소하고, 늦게 온 응답도 적용하지 않는다
     if (manual && !useAnalysis) {
@@ -758,32 +758,31 @@ function RegisterView({ onGoSearch, onHome }) {
     ([key, info]) => info?.needs_check && !touched[key]
   ).length;
   const analysisFailed = analysis.status === "error" && analysis.imagesKey === imagesKey;
-  const guideCategory = answers.category !== UNKNOWN ? answers.category : aiCategory;
   const baseCount = Math.min(images.length, BASE_REGISTER_IMAGES);
   const extraCount = Math.max(0, images.length - BASE_REGISTER_IMAGES);
   const steps = [
     {
-      title: "촬영 가이드",
-      body: hasBaseImages ? `기본 ${baseCount}/2 · 보완 ${extraCount}/3장` : `품목별 기본 각도 2장 (지금 ${images.length}장)`,
+      title: "사진 선택",
+      body: `기본 사진 ${baseCount}/2장`,
       done: hasBaseImages,
     },
     {
-      title: "물품별 추가 입력",
+      title: "특징 입력",
       body:
-        answers.category !== UNKNOWN
+        touched.category || checkForm
           ? `${answers.category} 항목${form.location ? " · 장소 입력됨" : " · 장소는 선택"}`
-          : "종류·색상·브랜드와 습득 장소",
-      done: answers.category !== UNKNOWN,
+          : "품목과 습득 장소",
+      done: Boolean(touched.category || checkForm),
     },
     {
-      title: "사용자 확인·수정",
+      title: "확인 후 등록",
       body: checkForm
         ? needsCheckCount
           ? `확인할 항목 ${needsCheckCount}개`
           : "AI 값 확인 완료"
         : analysisFailed
           ? "AI 실패 · 직접 입력"
-          : "AI가 채운 값의 오류를 고쳐요",
+          : "입력한 정보 확인",
       done: Boolean(checkForm) && needsCheckCount === 0,
     },
   ];
@@ -793,8 +792,8 @@ function RegisterView({ onGoSearch, onHome }) {
       <RoleBanner
         tone="found"
         who="습득자 · 습득물 등록"
-        title="물건을 주웠어요"
-        body="기본 사진 2장만 올리면 AI가 특징을 먼저 채워 드려요. 노란색 「확인해주세요」 항목만 보고 고쳐 주세요. AI 분석이 안 되면 직접 골라 등록할 수 있어요."
+        title="습득물 등록"
+        body={isDemo ? "주운 물건을 다른 각도에서 찍은 사진 2장을 올려 주세요. 미리보기에서는 자동 분석 예시를 확인하고 직접 고칠 수 있어요." : "주운 물건을 다른 각도에서 찍은 사진 2장을 올려 주세요. 분석된 특징을 확인하고 직접 고칠 수 있어요."}
         onHome={onHome}
       />
 
@@ -808,18 +807,14 @@ function RegisterView({ onGoSearch, onHome }) {
         }}
       >
         <div className="upload-panel">
-          <CaptureGuide category={guideCategory} />
-
+          <CaptureGuide />
           <Field
-            label={`습득물 사진 · 기본 ${baseCount}/${BASE_REGISTER_IMAGES} · 보완 ${extraCount}/${MAX_REGISTER_IMAGES - BASE_REGISTER_IMAGES}`}
-            hint="첫 번째 사진이 대표 사진이에요. 여러 장을 한 번에 골라도 됩니다."
+            label={`습득물 사진 * (${images.length}/${MAX_REGISTER_IMAGES}장)`}
+            hint="첫 사진이 게시판에 보여요."
           >
-            <input
+            <PhotoPicker
               key={fileInputKey}
-              className="file-input"
-              type="file"
-              multiple
-              accept="image/png,image/jpeg,image/webp"
+              name="foundPhotos" multiple fileName={images.length ? `${images.length}장 선택함` : ''}
               disabled={images.length >= MAX_REGISTER_IMAGES || state.loading}
               onChange={(event) => addImages(event.target.files)}
             />
@@ -867,10 +862,10 @@ function RegisterView({ onGoSearch, onHome }) {
           ) : null}
 
           <div className={`integration-note ${analysisFailed ? "failed" : ""}`}>
-            <strong>{analysisFailed ? "AI 분석 실패 · 직접 입력으로 등록할 수 있어요" : "AI 자동 정보 추출"}</strong>
+            <strong>{analysisFailed ? "직접 입력으로 등록할 수 있어요" : isDemo ? "자동 입력 예시" : "사진에서 특징 찾기"}</strong>
             <span>
               {!images.length
-                ? "기본 사진 2장을 올리면 AI가 품목·색상·브랜드 등을 미리 골라 둡니다. 직접 고른 값이 AI 값보다 우선합니다."
+                ? (isDemo ? "실제 사진 분석 대신 예시 값을 채워요. 품목과 색상이 다르면 직접 바꿔 주세요." : "기본 사진 2장을 올리면 품목과 특징을 채워요. 사진과 다르면 직접 바꿔 주세요.")
                 : !hasBaseImages
                   ? "기본 사진을 한 장 더 올리면 AI 분석을 시작해요."
                   : analysis.status === "loading"
@@ -910,25 +905,28 @@ function RegisterView({ onGoSearch, onHome }) {
             <CheckFields fields={formFields} values={answers} onChange={changeAnswer} ai={aiInfo} touched={touched} />
           ) : null}
 
-          <Field label="외형적 특징 / 설명">
+          <Field label="눈에 띄는 특징">
             <textarea
               rows="3"
+              name="foundDescription" autoComplete="off"
               value={form.description}
               onChange={(event) => updateField("description", event.target.value)}
-              placeholder="비워 두면 AI가 관찰한 특징으로 채웁니다. 예: 오른쪽 모서리에 작은 흠집"
+              placeholder="예: 오른쪽 모서리에 작은 흠집…"
             />
           </Field>
 
           <div className="two-column">
             <Field label="습득 장소 (선택)">
               <input
+                name="foundLocation" autoComplete="off"
                 value={form.location}
                 onChange={(event) => updateField("location", event.target.value)}
-                placeholder="예: 공과대학 1층"
+                placeholder="예: 공과대학 1층…"
               />
             </Field>
             <Field label="습득 시각 (선택)">
               <input
+                name="foundAt" autoComplete="off"
                 type="datetime-local"
                 value={form.occurredAt}
                 onChange={(event) => updateField("occurredAt", event.target.value)}
@@ -943,8 +941,8 @@ function RegisterView({ onGoSearch, onHome }) {
           ) : null}
 
           <div className="form-actions">
-            <button className="primary-button" type="submit" disabled={state.loading || !hasBaseImages}>
-              {state.loading ? "등록 중..." : analysisFailed ? "직접 입력으로 등록" : "습득물 등록"}
+            <button className="primary-button" type="submit" disabled={state.loading}>
+              {state.loading ? "등록 중…" : analysisFailed ? "직접 입력으로 등록" : "습득물 등록"}
             </button>
             {!analysisFailed && hasBaseImages && !checkForm ? (
               <button
@@ -977,14 +975,14 @@ function searchErrorMessage(status, data) {
   return detail || "검색 중 오류가 발생했습니다.";
 }
 
-function SearchView({ onHome }) {
+function SearchView({ onHome, isDemo }) {
   const [schema, schemaError] = useFormSchema();
   const [form, setForm] = useState({
     description: "",
     location: "",
     occurredAt: "",
   });
-  const [answers, setAnswers] = useState({ category: UNKNOWN });
+  const [answers, setAnswers] = useState({ category: OTHER });
   const [image, setImage] = useState(null);
   const [preview, setPreview] = useState(null);
   // status: idle | loading | done | error
@@ -1019,6 +1017,7 @@ function SearchView({ onHome }) {
     if (key === "category") {
       // 품목을 바꾸면 새 품목에도 유효한 값만 유지
       setAnswers((current) => {
+        if (current.category === value) return { category: null };
         const next = emptyAnswers(schema, value);
         fieldsFor(schema, value).forEach((field) => {
           if (validFor(field, current[field.key])) next[field.key] = current[field.key];
@@ -1040,7 +1039,8 @@ function SearchView({ onHome }) {
     if (search.status === "loading") return;
 
     if (!hasQuery) {
-      setInputError("사진, 자연어 설명, 품목, 장소 또는 시간 중 하나 이상을 입력해주세요.");
+      setInputError("기억나는 특징을 적거나, 사진·품목·장소·시간 중 하나를 골라 주세요.");
+      document.querySelector('[name="lostDescription"]')?.focus();
       return;
     }
     setInputError("");
@@ -1096,7 +1096,7 @@ function SearchView({ onHome }) {
       Number.isInteger(data.total_candidates) &&
       data.evaluated_count < data.total_candidates
     ) {
-      parts.push(`후보 ${data.total_candidates}건 중 ${data.evaluated_count}건을 AI가 비교했어요`);
+      parts.push(`전체 후보 ${data.total_candidates}건 중 ${data.evaluated_count}건을 확인했어요`);
     }
     summary = parts.join(" · ");
   }
@@ -1106,8 +1106,8 @@ function SearchView({ onHome }) {
       <RoleBanner
         tone="lost"
         who="분실자 · 분실물 찾기"
-        title="물건을 잃어버렸어요"
-        body="사진 한 장이나 설명 한 줄이면 충분해요. 확실히 아는 항목만 체크하면 AI가 비슷한 습득물을 비교해 순서와 근거를 보여 드려요. 모르는 항목은 「모르겠음」으로 두세요."
+        title="분실물 찾기"
+        body="기억나는 품목이나 장소로 찾아보세요. 선택한 품목을 다시 누르면 품목 제한 없이 검색할 수 있어요."
         onHome={onHome}
       />
 
@@ -1121,25 +1121,31 @@ function SearchView({ onHome }) {
             <CheckFields fields={formFields} values={answers} onChange={changeAnswer} />
           ) : null}
 
-          <Field label="자연어 설명">
+          <Field label="잃어버린 물건의 특징">
             <textarea
               rows="3"
+              name="lostDescription" autoComplete="off"
+              aria-describedby={inputError ? 'search-error':undefined}
               value={form.description}
               onChange={(event) => updateField("description", event.target.value)}
-              placeholder="예: 어제 오후 공대에서 검은색 갤럭시 버즈 케이스를 잃어버렸어요."
+              placeholder="예: 검정 케이스에 열쇠고리가 달린 이어폰…"
             />
           </Field>
+
+          {inputError ? <div id="search-error" className="form-message error" role="alert">{inputError}</div> : null}
 
           <div className="two-column">
             <Field label="분실 추정 장소">
               <input
+                name="lostLocation" autoComplete="off"
                 value={form.location}
                 onChange={(event) => updateField("location", event.target.value)}
-                placeholder="예: 공과대학 1층"
+                placeholder="예: 공과대학 1층…"
               />
             </Field>
             <Field label="분실 추정 시간">
               <input
+                name="lostAt" autoComplete="off"
                 type="datetime-local"
                 value={form.occurredAt}
                 onChange={(event) => updateField("occurredAt", event.target.value)}
@@ -1150,10 +1156,8 @@ function SearchView({ onHome }) {
 
         <div className="search-side">
           <Field label="분실물 사진 (선택)">
-            <input
-              className="file-input"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
+            <PhotoPicker
+              name="lostPhoto" fileName={image?.name} key={image ? 'filled' : 'empty'}
               onChange={(event) => handleImage(event.target.files?.[0])}
             />
           </Field>
@@ -1169,21 +1173,20 @@ function SearchView({ onHome }) {
           ) : null}
 
           <div className="integration-note">
-            <strong>검색 결과</strong>
-            <span>AI가 비교한 후보를 순서대로 최대 5건 보여줘요. 내 물건인지는 상세에서 직접 확인해 주세요.</span>
+            <strong>{isDemo ? "미리보기 검색" : "검색 결과"}</strong>
+            <span>{isDemo ? "선택한 조건에 맞는 물건을 최대 5건 보여줘요. 사진·설명 검색은 실제 AI 비교 대신 예시 순서를 사용해요." : "선택한 조건에 맞는 물건을 최대 5건 보여줘요. 사진과 특징을 보고 내 물건인지 확인해 주세요."}</span>
           </div>
 
           <button className="primary-button full" type="submit" disabled={search.status === "loading"}>
-            {search.status === "loading" ? "AI가 후보를 비교하는 중..." : "유사 후보 검색"}
+            {search.status === "loading" ? "찾는 중…" : "습득물 검색"}
           </button>
         </div>
       </form>
 
-      {inputError ? <div className="form-message search-message error">{inputError}</div> : null}
 
       {search.status === "loading" ? (
         <div className="form-message search-message loading" role="status">
-          후보를 고르고 AI가 비교하고 있어요. 몇 초 걸릴 수 있어요.
+          조건에 맞는 물건을 찾고 있어요…
         </div>
       ) : null}
 
@@ -1204,11 +1207,10 @@ function SearchView({ onHome }) {
         <section className="results-section">
           <div className="section-title-row">
             <div>
-              <span className="eyebrow">{ranked ? "TOP-5 RESULTS" : "FILTERED LIST"}</span>
-              <h2>{ranked ? `AI가 고른 후보 ${results.length}건` : `조건에 맞는 습득물 ${results.length}건`}</h2>
+              <h2>검색 결과 {results.length}건</h2>
               {summary ? <p className="results-summary">{summary}</p> : null}
             </div>
-            <span className="demo-badge">{ranked ? "순서 = AI 비교 순위" : "장소·시각·최신 등록 순"}</span>
+            <span className="demo-badge">{ranked ? (isDemo ? "예시 순위" : "비슷한 순") : "장소·시각·최신 등록순"}</span>
           </div>
 
           <div className="candidate-grid">
@@ -1236,54 +1238,48 @@ function SearchView({ onHome }) {
 }
 
 export default function App() {
-  const [view, setView] = useState("home");
-  const [backendStatus, setBackendStatus] = useState("checking");
-
+  const [serviceState, setServiceState] = useState({ offline: false });
   useEffect(() => {
-    let active = true;
-
-    fetch(apiUrl("/"))
-      .then((response) => {
+    const controller = new AbortController();
+    fetch(apiUrl("/"), { signal: controller.signal })
+      .then(response => {
         if (!response.ok) throw new Error("backend offline");
         return response.json();
       })
-      .then(() => {
-        if (active) setBackendStatus("online");
-      })
-      .catch(() => {
-        if (active) setBackendStatus("offline");
-      });
-
-    return () => {
-      active = false;
-    };
+      .then(data => setServiceState({ offline: false, registrationDemo: data.registration_analyzer_mode === 'mock', searchDemo: data.search_analyzer_mode === 'mock' }))
+      .catch(() => { if (!controller.signal.aborted) setServiceState({ offline: true }); });
+    return () => controller.abort();
   }, []);
+  const rawView = new URLSearchParams(window.location.search).get('view');
+  const view = ['search', 'register'].includes(rawView) ? rawView : 'home';
+  const links = [['home','홈','./'], ['search','분실물 찾기','?view=search'], ['register','습득물 등록','?view=register']];
+  const navigate = next => window.location.assign(links.find(([key])=>key===next)[2]);
 
   return (
     <div className="app-shell">
-      {backendStatus === "offline" ? (
-        <div className="server-notice" role="status">
-          서버에 연결되지 않아 지금은 화면만 볼 수 있어요. 사진 등록·검색·분실물 현황은 서버가 연결되면 동작해요.
-        </div>
-      ) : null}
 
-      <main>
+      <a className="skip-main" href="#content">본문 바로가기</a>
+      <header className="mast"><div className="mast-inner">
+        <a className="wordmark" href="./" aria-label="FindYU 홈"><BrandMark/><span translate="no">FindYU</span></a>
+        <nav className="site-links" aria-label="주요 메뉴">{links.map(([key,label,href])=><a key={key} href={href} aria-current={view===key?'page':undefined}>{label}</a>)}</nav>
+        <span className="campus-name"><Icon name="pin" size={15}/>영남대학교</span>
+      </div></header>
+      {serviceState.offline && <div className="server-notice" role="status">서버에 연결되지 않아 지금은 화면만 볼 수 있어요. 사진 등록·검색·분실물 현황은 서버가 연결되면 동작해요.</div>}
+      <main id="content" tabIndex={-1}>
         {view === "home" ? (
           <FindYUHome
             apiUrl={apiUrl}
             assetUrl={assetUrl}
-            onSearch={() => setView("search")}
-            onRegister={() => setView("register")}
           />
         ) : null}
 
-        {view === "register" ? <RegisterView onGoSearch={() => setView("search")} onHome={() => setView("home")} /> : null}
-        {view === "search" ? <SearchView onHome={() => setView("home")} /> : null}
+        {view === "register" ? <RegisterView isDemo={serviceState.registrationDemo} onGoSearch={() => navigate('search')} onHome={() => navigate('home')} /> : null}
+        {view === "search" ? <SearchView isDemo={serviceState.searchDemo} onHome={() => navigate('home')} /> : null}
       </main>
 
       <footer className="footer">
-        <span>2026-2 AI 서비스 프로젝트 · FindYU</span>
-        <span>Midterm Demo MVP</span>
+        <span><b translate="no">FindYU</b>　영남대 캠퍼스 분실물 센터</span>
+        <span>2026학년도 2학기 AI 서비스 프로젝트</span>
       </footer>
     </div>
   );
