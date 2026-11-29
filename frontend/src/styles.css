@@ -1383,3 +1383,308 @@ main {
 .role-banner-found ~ .form-layout .capture-guide strong {
   color: #8a5a00;
 }
+
+/* ---------------------------------------------------------
+   가독성 보강 (등록·검색 화면)
+   - 한글 글꼴 우선, 최소 글자 13px, 본문 15px
+   - 흐린 회색 글자를 진하게(대비 4.5:1 이상)
+   - 버튼·입력칸 높이 44px 이상 (손가락으로 누르기 쉽게)
+   --------------------------------------------------------- */
+:root {
+  font-family:
+    Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic",
+    "Noto Sans KR", system-ui, sans-serif;
+}
+
+.workspace {
+  --fy-ink: #14213d;
+  --fy-text: #33415c;
+  --fy-sub: #4f5d75;
+  --fy-line: #dde3ec;
+  color: var(--fy-ink);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+/* 화면 머리 */
+.workspace .role-banner {
+  gap: 8px;
+  padding: 26px 30px 28px;
+}
+
+.workspace .role-banner-who {
+  font-size: 14px;
+  opacity: 1;
+}
+
+.workspace .role-banner-back {
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.workspace .role-banner p {
+  max-width: 34em;
+  font-size: 16px;
+  line-height: 1.75;
+  opacity: 1;
+}
+
+.workspace .role-banner-found p {
+  color: #4a3b15;
+}
+
+.workspace .role-banner-lost p {
+  color: #e3e9f5;
+}
+
+/* 등록 단계 카드 */
+.workspace .register-step {
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.workspace .register-step-no {
+  font-size: 13px;
+}
+
+.workspace .register-step strong {
+  font-size: 17px;
+}
+
+.workspace .register-step span:last-child {
+  color: var(--fy-sub);
+  font-size: 14px;
+}
+
+/* 입력 항목 */
+.workspace .field {
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.workspace .field-label {
+  color: var(--fy-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.workspace .field-hint {
+  color: var(--fy-sub);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.workspace .field input:not([type="file"]),
+.workspace .field textarea,
+.workspace .field select {
+  min-height: 46px;
+  font-size: 15px;
+}
+
+.workspace .field textarea {
+  line-height: 1.6;
+}
+
+.workspace input::placeholder,
+.workspace textarea::placeholder {
+  color: #7a869a;
+}
+
+/* 체크 항목 */
+.workspace .check-fields {
+  gap: 14px;
+}
+
+.workspace .check-field {
+  padding: 14px 16px;
+}
+
+.workspace .check-field-head {
+  font-size: 15px;
+}
+
+.workspace .check-badge,
+.workspace .check-done {
+  font-size: 12px;
+}
+
+.workspace .chip-group {
+  gap: 8px;
+}
+
+.workspace .chip {
+  min-height: 40px;
+  padding: 8px 16px;
+  color: var(--fy-text);
+  font-size: 14px;
+}
+
+.workspace .chip.selected {
+  color: #fff;
+}
+
+/* 촬영 가이드: 품목 이름과 두 각도를 칸을 맞춰 정렬 */
+.workspace .capture-guide {
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.workspace .capture-guide strong {
+  font-size: 15px;
+}
+
+.workspace .capture-guide ul {
+  gap: 10px;
+}
+
+.workspace .capture-guide li {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+  color: var(--fy-text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.workspace .capture-guide li:has(> b) {
+  grid-template-columns: 58px 1fr;
+  column-gap: 10px;
+}
+
+.workspace .capture-guide li > span {
+  grid-column: -2;
+}
+
+.workspace .capture-guide li > b {
+  grid-row: span 2;
+  font-size: 14px;
+}
+
+.workspace .capture-guide-note {
+  border-top: 1px solid #f1e2b8;
+  padding-top: 10px;
+  color: var(--fy-sub);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+/* 안내 상자 · 메시지 */
+.workspace .integration-note {
+  gap: 6px;
+  padding: 16px 18px;
+}
+
+.workspace .integration-note strong {
+  font-size: 15px;
+}
+
+.workspace .integration-note span {
+  color: var(--fy-text);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.workspace .form-message {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.workspace .photo-hint span {
+  font-size: 14px;
+}
+
+/* 사진 칸 */
+.workspace .thumb-badge {
+  font-size: 12px;
+}
+
+.workspace .thumb-actions button {
+  min-height: 36px;
+  font-size: 13px;
+}
+
+/* 버튼 */
+.workspace .primary-button,
+.workspace .secondary-button {
+  min-height: 48px;
+  padding: 0 22px;
+  font-size: 16px;
+}
+
+.workspace .link-button {
+  font-size: 14px;
+}
+
+.workspace :focus-visible {
+  outline: 3px solid #72a0ec;
+  outline-offset: 2px;
+}
+
+/* 검색 결과 카드 */
+.workspace .candidate-body {
+  gap: 4px;
+}
+
+.workspace .candidate-body strong {
+  font-size: 17px;
+}
+
+.workspace .candidate-body span {
+  color: var(--fy-text);
+  font-size: 14px;
+}
+
+.workspace .match-reasons {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.workspace .results-summary {
+  color: var(--fy-sub);
+  font-size: 14px;
+}
+
+.workspace .rank-badge {
+  font-size: 13px;
+}
+
+.workspace .dashboard-meta span {
+  color: var(--fy-sub);
+  font-size: 13px;
+}
+
+.workspace .dashboard-meta strong {
+  font-size: 15px;
+}
+
+@media (max-width: 680px) {
+  .workspace .role-banner {
+    padding: 22px 20px 24px;
+  }
+
+  .workspace .role-banner p {
+    font-size: 15px;
+  }
+}
+
+.workspace .two-column > * {
+  min-width: 0;
+}
+
+/* 좁은 화면: 사진 칸과 입력 칸을 위아래로 */
+@media (max-width: 860px) {
+  .form-layout,
+  .search-panel {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .workspace .two-column {
+    grid-template-columns: 1fr;
+  }
+
+  .workspace .form-actions {
+    flex-wrap: wrap;
+  }
+}
