@@ -45,6 +45,7 @@ cd ../frontend && npm install && npm run dev   # http://localhost:5173 (백엔�
 | 환경 | 부트캠프 키 사용, `FINDYU_BAZE_BASE_URL=https://api.baze.co/v1/gateway`. 10:16 사용자가 터미널에서 `gemini-3.8-flash`·`gemini-4-argon`·`gemini-embedding-2` 모두 HTTP 200 확인 |
 | `.env.example` | 부트캠프 게이트웨이 주소(`api.baze.co`)를 켜고 학교 팩트챗 주소는 주석으로 남김. Flash(개발)·Argon(실사용) 전환 줄 추가 |
 | baze 검색 경로 미리 확인 | `tests/test_search_baze_flow.py`: 계약대로 동작하는 가짜 `search_analyzer`를 넣어 `/search` → 어댑터 → `compare`까지 끝까지 실행 (보내는 키, 사진 1024px JPEG, 모델 순서·근거 반영, 후보 0건 미호출, 목록 밖·중복 ID 502, 오류 502/503, 모듈 없음 503). 백엔드 쪽 버그는 나오지 않음. 실제 모듈이 병합되면 `compare(query, candidates)` 형태를 검사하는 테스트가 자동으로 실행됨(지금은 skip) |
+| E2E-02 수동 등록 점검 | `tests/test_e2e02_manual_registration.py` (7개): `/items/analyze` 실패(502·503·422) 뒤 같은 사진 2장 + 체크 폼으로 `defer_analysis=true` 등록 → 바로 `registered`, 물품 1건·사진 2장, 폼 값·장소·습득 시각·설명 보존, 백그라운드 작업을 여러 번 돌려도 분석 재호출 0회, 같은 사진 묶음의 `analysis_id` 재사용, Dashboard 목록(품목·장소 필터)·장소 선택지·자연어/사진 검색 후보에 등장(임베딩 실패 시에도 명세 순서로 후보 포함). 백엔드 코드 수정 없음. 이중 제출 방지(같은 요청 두 번 → 2건)는 백엔드에 없고 프론트가 버튼을 막아야 함 |
 | 검색 기본값 `baze` 전환 | AI `search_analyzer.py`가 #22로 병합돼 `search_adapter.DEFAULT_MODE="baze"`. 개발·테스트는 `.env`·conftest에서 `mock`. 실호출 확인은 AI가 지정 계정으로 완료 (`docs/measurements/ai-handoff.md`: 사진 검색 Flash 5.5초·Argon 5.3초, 자연어 4.4초, 정답 1위) |
 | 오류 문구 원문 제거 (AI 요청) | `gemini_embedding.py`(네트워크·상태·형식 오류), `search_adapter.validate_results`, `/items/analyze` 422·500 응답 `detail`에 외부 응답·모델 출력 원문을 넣지 않고 상태 코드·이유만. `tests/test_baze_analyzer.py` 기대값 3건 갱신 (기본 3.8, 429·503 즉시 실패) |
 | 이전 기록 (아래 줄은 오전 기준) | AI 모듈 병합 전 상태 |
