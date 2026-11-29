@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./dashboard.css";
+import {Icon} from '../Icons.jsx';
 
 const PAGE_SIZE = 6;
 const REFRESH_MS = 10000;
 const UNKNOWN = "모르겠음";
 const CATEGORY_OPTIONS = ["스마트폰", "이어폰", "지갑", "기타"];
+const categoryIcon = {'':'grid','스마트폰':'phone','이어폰':'buds','지갑':'wallet','기타':'box'};
+const sampleTitles = {
+  '8aaedeae606d4ac1910d117f1cbd9f1f.jpg':'흰둥이 키링이 달린 가방',
+  '1e69692b431f4edb95c9a2bb2331faf3.jpg':'키링이 달린 갤럭시 버즈',
+  'c8935945504e4a6691dab666d6ca0d5c.jpg':'흰색 에어팟 케이스',
+  '4a438146416744e0abb5f58c53304258.jpg':'보라색 갤럭시 버즈',
+  'c771ef4fe1734309b578d7c79ec873b4.jpg':'검정 애플 워치',
+  'f6716203ecfa4c448f974932eaa3eaee.jpg':'흰색 야구공',
+  'd92c421e89084ce48ca1b06e6dd9f135.jpeg':'토끼 그림 이어폰 케이스',
+};
 
 const FIELD_LABELS = {
   brand: "브랜드",
@@ -29,6 +40,8 @@ function known(value) {
 }
 
 function itemTitle(item) {
+  const sample = sampleTitles[item.image_url?.split('/').pop()];
+  if (sample) return sample;
   const v = item.form_values || {};
   if (!CATEGORY_OPTIONS.slice(0, 3).includes(item.category) && item.description?.trim()) {
     const text = item.description.trim().split(/[.\n]/)[0];
@@ -62,7 +75,7 @@ function formatDateTime(value) {
   const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
   if (!m) return String(value);
   const [, y, mo, d, h, mi] = m;
-  const date = `${y}년 ${Number(mo)}월 ${Number(d)}일`;
+  const date = new Intl.DateTimeFormat('ko-KR',{year:'numeric',month:'long',day:'numeric', timeZone:'UTC'}).format(new Date(Date.UTC(+y,+mo-1,+d)));
   return h ? `${date} ${h}:${mi}` : date;
 }
 
@@ -97,7 +110,7 @@ function ItemPhoto({ src, alt, className }) {
     );
   }
   return (
-    <img className={className} src={src} alt={alt} loading="lazy" onError={() => setBroken(true)} />
+    <img className={className} src={src} alt={alt} width="640" height="400" loading="lazy" onError={() => setBroken(true)} />
   );
 }
 
@@ -105,36 +118,27 @@ function FoundTag({ item }) {
   const foundAt = formatDateTime(item.occurred_at);
   return (
     <div className="fyd-tag">
-      <span className="fyd-tag-hole" aria-hidden="true" />
-      <p className="fyd-tag-place">{item.location?.trim() || "장소 미입력"}</p>
-      <p className="fyd-tag-time">{foundAt ? `${foundAt} 습득` : "습득 시각 미입력"}</p>
+      <p className="fyd-tag-place"><Icon name="pin" size={15}/>{item.location?.trim().replace('(', ' (') || "장소 미입력"}</p>
+      <p className="fyd-tag-time"><Icon name="clock" size={15}/>{foundAt || "습득 시각 미입력"}</p>
     </div>
   );
 }
 
 function ItemCard({ item, assetUrl, onOpen, isNew }) {
   const status = STATUS_LABELS[item.status];
-  const chips = traitChips(item);
   return (
     <li data-fyd-item={item.id}>
       <button type="button" className="fyd-card" onClick={() => onOpen(item.id)}>
         <div className="fyd-card-photo">
-          <ItemPhoto src={assetUrl(item.image_url)} alt={`${itemTitle(item)} 사진`} />
+          <ItemPhoto src={assetUrl(item.image_url)} alt="" />
+          <span className="picture-category">{item.category || '품목 미확인'}</span>
           {status && <span className={`fyd-status fyd-status-${item.status}`}>{status}</span>}
           {isNew && <span className="fyd-new">방금 등록</span>}
         </div>
         <div className="fyd-card-body">
-          <span className="fyd-category">{item.category || "품목 미확인"}</span>
-          <h3 className="fyd-card-title">{itemTitle(item)}</h3>
-          {chips.length > 0 && (
-            <ul className="fyd-chips">
-              {chips.map((chip) => (
-                <li key={chip}>{chip}</li>
-              ))}
-            </ul>
-          )}
+          <span className="fyd-card-title">{itemTitle(item)}</span>
+          <FoundTag item={item} />
         </div>
-        <FoundTag item={item} />
       </button>
     </li>
   );
@@ -261,11 +265,21 @@ function ItemDetail({ itemId, apiUrl, assetUrl, onBack }) {
   );
 }
 
+function readBoardState() {
+  const q = new URLSearchParams(location.search);
+  return {category:CATEGORY_OPTIONS.includes(q.get('category'))?q.get('category'):'', location:q.get('location')||'', page: Math.max(1,parseInt(q.get('page'))||1), sort:q.get('sort')==='oldest'?'oldest':'newest'};
+}
 export default function FoundItemsDashboard({ apiUrl, assetUrl, refreshInterval = REFRESH_MS }) {
-  const [filters, setFilters] = useState({ category: "", location: "", page: 1 });
+  const [filters, setFilters] = useState(readBoardState);
   const [list, setList] = useState({ loading: true, error: null, data: null });
   const [locations, setLocations] = useState([]);
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(()=>Number(new URLSearchParams(location.search).get('item')) || null);
+  useEffect(()=>{const sync=()=>{setFilters(readBoardState());setOpenId(Number(new URLSearchParams(location.search).get('item'))||null)};window.addEventListener('popstate',sync);return ()=>window.removeEventListener('popstate',sync)},[]);
+  function writeUrl(next, item) {
+    const u=new URL(location.href);
+    Object.entries({...next, item}).forEach(([key,value])=>{if(value && !(key==='page'&&value===1) && !(key==='sort'&&value==='newest')) u.searchParams.set(key,value);else u.searchParams.delete(key)});
+    if(u.href!==location.href) history.pushState(null,'',u);
+  }
   const [reloadKey, setReloadKey] = useState(0);
   const [tick, setTick] = useState(0);
   const [updatedAt, setUpdatedAt] = useState(null);
@@ -310,7 +324,7 @@ export default function FoundItemsDashboard({ apiUrl, assetUrl, refreshInterval 
     silentNext.current = false;
     const params = new URLSearchParams({
       item_type: "found",
-      sort: "newest",
+      sort: filters.sort,
       page: String(filters.page),
       page_size: String(PAGE_SIZE),
     });
@@ -340,21 +354,24 @@ export default function FoundItemsDashboard({ apiUrl, assetUrl, refreshInterval 
     return () => controller.abort();
   }, [apiUrl, filters, reloadKey, tick]);
 
-  const changeFilter = (key, value) => setFilters((prev) => ({ ...prev, [key]: value, page: 1 }));
+  const applyFilters = next => {writeUrl(next,null);setFilters(next)};
+  const changeFilter = (key, value) => applyFilters({ ...filters, [key]:value, page:1 });
 
   const goToPage = (page) => {
-    setFilters((prev) => ({ ...prev, page }));
-    listTopRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    applyFilters({ ...filters, page });
+    listTopRef.current?.scrollIntoView({ block: "start" });
   };
 
-  const openItem = useCallback((id) => {
+  const openItem = (id) => {
     lastOpenedRef.current = id;
     setOpenId(id);
+    writeUrl(filters,id);
     listTopRef.current?.scrollIntoView({ block: "start" });
-  }, []);
+  };
 
   const closeItem = () => {
     setOpenId(null);
+    writeUrl(filters,null);
     refreshSilently();
     requestAnimationFrame(() => {
       document.querySelector(`[data-fyd-item="${lastOpenedRef.current}"] .fyd-card`)?.focus();
@@ -371,17 +388,15 @@ export default function FoundItemsDashboard({ apiUrl, assetUrl, refreshInterval 
     <section className="fyd" aria-labelledby="fyd-heading" ref={listTopRef}>
       <header className="fyd-head">
         <div>
-          <h2 id="fyd-heading">분실물 현황</h2>
+          <h2 id="fyd-heading">습득물 게시판 {data && <span className="board-total">{total.toLocaleString('ko-KR')}건</span>}</h2>
           <p className="fyd-sub">
-            {data
-              ? `주인을 기다리는 습득물 ${total.toLocaleString("ko-KR")}건, 최신 등록순`
-              : "주인을 기다리는 습득물, 최신 등록순"}
+            주인을 기다리는 물건을 사진과 습득 장소로 확인해 보세요.
           </p>
         </div>
         {refreshInterval > 0 && (
-          <p className="fyd-live" aria-live="off">
+          <p className="fyd-live" aria-live="off" title={updatedAt ? `최근 갱신 ${formatClock(updatedAt)}` : undefined}>
             <span className="fyd-live-dot" aria-hidden="true" />
-            {updatedAt ? `실시간 업데이트 중 · ${formatClock(updatedAt)} 기준` : "실시간 업데이트 중"}
+            자동 업데이트
           </p>
         )}
       </header>
@@ -400,13 +415,13 @@ export default function FoundItemsDashboard({ apiUrl, assetUrl, refreshInterval 
                   className={filters.category === category ? "is-active" : ""}
                   onClick={() => changeFilter("category", category)}
                 >
-                  {category || "전체"}
+                  <Icon name={categoryIcon[category]} size={16}/>{category || "전체"}
                 </button>
               ))}
             </div>
             <label className="fyd-select">
-              <span>장소</span>
-              <select value={filters.location} onChange={(e) => changeFilter("location", e.target.value)}>
+              <Icon name="pin" size={16}/><span className="sr-only">습득 장소</span>
+              <select name="location" value={filters.location} onChange={(e) => changeFilter("location", e.target.value)}>
                 <option value="">모든 장소</option>
                 {locations.map(({ location, count }) => (
                   <option key={location} value={location}>
@@ -414,12 +429,14 @@ export default function FoundItemsDashboard({ apiUrl, assetUrl, refreshInterval 
                   </option>
                 ))}
               </select>
+              <Icon name="chevron" size={14}/>
             </label>
+            <label className="fyd-select sort-select"><Icon name="sort" size={16}/><span className="sr-only">정렬 순서</span><select name="sort" value={filters.sort} onChange={e=>changeFilter('sort',e.target.value)}><option value="newest">최신 등록순</option><option value="oldest">오래된 순</option></select><Icon name="chevron" size={14}/></label>
             {hasFilter && (
               <button
                 type="button"
                 className="fyd-reset"
-                onClick={() => setFilters({ category: "", location: "", page: 1 })}
+                 onClick={() => applyFilters({ category: "", location: "", page: 1, sort:filters.sort })}
               >
                 필터 해제
               </button>
