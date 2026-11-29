@@ -21,3 +21,4 @@
 - [AI→프론트엔드] `CandidateCard`·상세에서 `rank`와 `match_reasons`를 표시한 뒤 E2E-03 화면을 확인해 주세요 / 현재 카드는 `matching_score`를 읽고 새 근거를 표시하지 않습니다 / 급함
 - [AI→PM] [AI 인계·측정표](measurements/ai-handoff.md)를 통합 기록에 연결해 주세요 / 지정 계정 실측과 mock 경로 측정을 구분해야 합니다 / 보통
 - [백엔드→프론트엔드] (2026-11-29) 등록 버튼(일반·수동 등록 모두) 제출 중 비활성화 / POST /items는 중복 요청을 거르지 않아 두 번 누르면 2건 저장됨 (E2E-02 "한 번만 저장") / 보통
+- [대시보드→프론트엔드] (2026-11-29) 홈(`FindYUHome`) 맨 위에 홈·분실자·습득자 메뉴(`FindYUTopNav`)가 들어 있어요. 홈 화면에서는 App.jsx의 기존 `header.topbar`를 숨기거나, 모든 화면의 topbar를 `<FindYUTopNav current="home|lost|found" onHome onSearch onRegister />`로 바꿔 주세요 / 홈에서 상단 메뉴가 두 번 나오지 않게 / 보통
