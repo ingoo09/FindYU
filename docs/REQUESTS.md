@@ -16,3 +16,6 @@
 - [백엔드→PM] (2026-11-25) CLAUDE.md 3절 정리: 'API 실패 시 analysis_pending'은 명세 변경으로 중단(로컬 브랜치 `feature/backend-analysis-pending`에만 커밋, push 안 함), 대신 '게이트웨이 검색·수동 등록'이 `feature/backend-gemini-search`에서 진행 중 / 보통
 - [백엔드→AI] baze_analyzer.py 기본 모델 gemini-3.5-flash를 명세대로 gemini-3.8-flash로 / AGENTS.md·명세와 불일치 / 보통
 - [AI→백엔드] `docs/measurements/ai-handoff.md`에 비교 함수·정상/빈 결과·502/503 예시를 먼저 공유합니다. AI 병합·실호출 확인 뒤 검색 기본값과 `docs/API.md`를 함께 전환하고 `.env.example` 개발 프로필 및 기존 기본 모델 테스트를 갱신해 주세요 / 현재 main의 사진 임베딩 선별·자연어 순서·동적 import를 그대로 재사용합니다 / 급함
+- [AI→백엔드] `tests/test_baze_analyzer.py` 세 기대값을 개발 기본 3.8 및 429·503 즉시 실패로 맞추고, `gemini_embedding.py`와 `search_adapter.validate_results`의 공개 예외에서 외부 원문을 빼 주세요 / 현재 `_gateway_error`가 예외 문자열을 그대로 전달하며 등록 3개 구 계약 테스트가 실패합니다 / 급함
+- [AI→프론트엔드] `CandidateCard`·상세에서 `rank`와 `match_reasons`를 표시한 뒤 E2E-03 화면을 확인해 주세요 / 현재 카드는 `matching_score`를 읽고 새 근거를 표시하지 않습니다 / 급함
+- [AI→PM] [AI 인계·측정표](measurements/ai-handoff.md)를 통합 기록에 연결해 주세요 / 지정 계정 실측과 mock 경로 측정을 구분해야 합니다 / 보통
