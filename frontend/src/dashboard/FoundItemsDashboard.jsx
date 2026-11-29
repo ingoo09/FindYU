@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./dashboard.css";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 6;
 const REFRESH_MS = 10000;
 const UNKNOWN = "모르겠음";
-const CATEGORY_OPTIONS = ["스마트폰", "이어폰", "지갑"];
+const CATEGORY_OPTIONS = ["스마트폰", "이어폰", "지갑", "기타"];
 
 const FIELD_LABELS = {
   brand: "브랜드",
@@ -30,6 +30,10 @@ function known(value) {
 
 function itemTitle(item) {
   const v = item.form_values || {};
+  if (!CATEGORY_OPTIONS.slice(0, 3).includes(item.category) && item.description?.trim()) {
+    const text = item.description.trim().split(/[.\n]/)[0];
+    return text.length > 24 ? `${text.slice(0, 24)}…` : text;
+  }
   const parts =
     item.category === "스마트폰"
       ? [v.brand, v.device_model]
