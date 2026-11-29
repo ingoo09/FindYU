@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import FindYUHome from "./dashboard/FindYUHome.jsx";
 
-const API_BASE = import.meta.env.VITE_API_BASE || "/api";
+// 배포 시 백엔드 HTTPS 주소를 빌드 환경 변수 VITE_API_BASE로 넣는다 (예: https://findyu-api.example.com)
+// 비워 두면 개발 서버 프록시(/api)를 쓴다. 끝의 / 는 떼어 낸다
+const API_BASE = (import.meta.env.VITE_API_BASE || "/api").trim().replace(/\/+$/, "");
 const MAX_REGISTER_IMAGES = 5; // 백엔드 gemini_analyzer.MAX_IMAGES와 같게 유지
 const BASE_REGISTER_IMAGES = 2; // 기본 사진 2장이 있어야 분석·등록. 나머지 3장은 보완 사진
 
@@ -1259,6 +1261,11 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {backendStatus === "offline" ? (
+        <div className="server-notice" role="status">
+          서버에 연결되지 않아 지금은 화면만 볼 수 있어요. 사진 등록·검색·분실물 현황은 서버가 연결되면 동작해요.
+        </div>
+      ) : null}
 
       <main>
         {view === "home" ? (
