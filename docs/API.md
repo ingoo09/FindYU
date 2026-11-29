@@ -552,12 +552,12 @@ curl -F item_type=found -F image=@back.jpg -F extra_images=@side.jpg \
 |---|---|---|
 | `FINDYU_REGISTRATION_ANALYZER_MODE` | `baze` / `gemini` / `mock` / `vlm` | `baze` |
 | `FINDYU_SEARCH_ANALYZER_MODE` | `baze`(게이트웨이 임베딩 + 검색 어댑터) / `mock`(API 호출 없음, 테스트·개발) / `local`(기존 DINOv2·SigLIP2) | **`mock`** (`search_analyzer.py` 병합 전까지) |
-| `BAZE_API_KEY`, `FINDYU_BAZE_BASE_URL`, `FINDYU_BAZE_MODEL` | 등록 분석과 검색 비교가 함께 쓴다 | |
+| `BAZE_API_KEY`, `FINDYU_BAZE_BASE_URL`, `FINDYU_BAZE_MODEL` | 등록 분석·검색 비교·사진 임베딩이 함께 쓴다. 주소는 키를 발급받은 곳과 맞춘다 (부트캠프 키 `https://api.baze.co/v1/gateway`, 학교 팩트챗 키 `https://factchat-cloud.mindlogic.ai/v1/gateway`). 모델은 개발 `gemini-3.8-flash`, 실사용 `gemini-4-argon` | 주소: 팩트챗 주소, 모델: `gemini-3.5-flash` (코드 기본값, AI 담당에 변경 요청함) |
 | `FINDYU_EMBEDDING_MODEL` | 사진 임베딩 모델 | `gemini-embedding-2` |
 | `FINDYU_EMBEDDING_DIMENSIONS` | 임베딩 차원 | `256` |
 | `FINDYU_EMBEDDING_TIMEOUT` | 임베딩 요청 제한 시간(초) | `60` |
 | `FINDYU_DB_PATH`, `FINDYU_UPLOAD_DIR` | DB 파일·업로드 폴더 위치 (테스트용) | `backend/findyu.db`, `backend/uploads` |
 
-- `baze` 검색은 AI 담당의 `backend/search_analyzer.py`가 있어야 동작한다 (없으면 503). 그래서 병합 전까지 기본값은 `mock`이고, 병합되면 백�d가 기본값을 `baze`로 바꾼다 (`search_adapter.DEFAULT_MODE`).
+- `baze` 검색은 AI 담당의 `backend/search_analyzer.py`가 있어야 동작한다 (없으면 503). 그래서 병합 전까지 기본값은 `mock`이고, 병합되면 백엔드가 기본값을 `baze`로 바꾼다 (`search_adapter.DEFAULT_MODE`).
 - `mock` 검색은 사진 임베딩도 API 없이 만들기 때문에, mock으로 저장된 임베딩은 `baze`로 바꾼 뒤 "없음"으로 취급된다 (모델이 다름). 필요하면 백필 도구로 다시 채운다.
 - 테스트(`pytest`)는 `tests/conftest.py`가 임시 DB·업로드 폴더와 `mock` 모드를 정한다. 실제 DB와 API를 쓰지 않는다.
