@@ -11,17 +11,20 @@
 환경변수
 - BAZE_API_KEY          (필수) 팩트챗 API 키
 - FINDYU_BAZE_BASE_URL  기본 https://factchat-cloud.mindlogic.ai/v1/gateway
-- FINDYU_BAZE_MODEL     기본 gemini-3.5-flash (예: gemini-3.8-flash)
+- FINDYU_BAZE_MODEL     개발 기본 gemini-3.8-flash, 실사용 gemini-4-argon 명시
 - FINDYU_BAZE_TIMEOUT   요청당 제한 시간(초), 기본 120
 """
 
 import base64
 import logging
+import math
 import os
+import re
 import threading
 import time
 
 from PIL import Image
+from pydantic import ValidationError
 
 import gemini_analyzer as ga
 from gemini_analyzer import AnalyzerConfigError, AnalyzerError
@@ -29,7 +32,7 @@ from gemini_analyzer import AnalyzerConfigError, AnalyzerError
 logger = logging.getLogger("findyu.baze")
 
 DEFAULT_BASE_URL = "https://factchat-cloud.mindlogic.ai/v1/gateway"
-DEFAULT_MODEL = "gemini-3.5-flash"
+DEFAULT_MODEL = "gemini-3.8-flash"
 DEFAULT_TIMEOUT = 120.0
 
 RETRY_ATTEMPTS = 3
@@ -42,7 +45,9 @@ def baze_model() -> str:
 
 
 def baze_base_url() -> str:
-    return (os.getenv("FINDYU_BAZE_BASE_URL", "").strip() or DEFAULT_BASE_URL).rstrip("/")
+    root = (os.getenv("FINDYU_BAZE_BASE_URL", "").strip() or DEFAULT_BASE_URL).rstrip("/")
+    # Gemini SDK 주소를 받더라도 등록·검색·임베딩은 같은 호스트의 호환 API를 쓴다.
+    return root.removesuffix("/gemini") if root.endswith("/v1/gateway/gemini") else root
 
 
 def config_status() -> dict:
@@ -81,11 +86,8 @@ def response_format() -> dict:
 def build_messages(system_prompt: str, images: list[Image.Image]) -> list[dict]:
     content = []
     for index, image in enumerate(images, start=1):
-        data = base64.b64encode(ga.encode_image(image)).decode("ascii")
         content.append({"type": "text", "text": f"사진 {index}"})
-        content.append(
-            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{data}"}}
-        )
+        content.append(jpeg_part(ga.encode_image(image)))
     content.append({"type": "text", "text": f"위 사진 {len(images)}장의 물품을 식별하세요."})
     return [
         {"role": "system", "content": system_prompt},
@@ -93,15 +95,16 @@ def build_messages(system_prompt: str, images: list[Image.Image]) -> list[dict]:
     ]
 
 
-def describe_http_error(status: int, body: str) -> str:
-    message = body.strip()[:500]
-    if status in (401, 403):
-        return f"BAZE API 키가 유효하지 않거나 권한이 없습니다 ({status}): {message}"
-    if status == 404:
-        return f"BAZE 모델 또는 주소를 찾을 수 없습니다. FINDYU_BAZE_MODEL·FINDYU_BAZE_BASE_URL을 확인하세요 ({status}): {message}"
-    if status == 429:
-        return f"BAZE 요청 한도를 초과했습니다 (재시도 후에도 실패, {status}): {message}"
-    return f"BAZE API 오류 ({status}): {message}"
+def jpeg_part(jpeg: bytes) -> dict:
+    data = base64.b64encode(jpeg).decode("ascii")
+    return {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{data}"}}
+
+
+def _log_model_id(value) -> str:
+    # 임의의 응답 본문이나 개행 등을 모델 ID로 기록하지 않는다.
+    if isinstance(value, str) and re.fullmatch(r"(?:(?:google|models)/)?gemini-[A-Za-z0-9._-]{1,80}", value):
+        return value
+    return "미확인"
 
 
 def extract_content(payload: dict) -> str | None:
@@ -110,7 +113,8 @@ def extract_content(payload: dict) -> str | None:
     except (KeyError, IndexError, TypeError, AttributeError):
         return None
     if isinstance(content, list):  # 일부 게이트웨이는 content part 배열로 준다
-        content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+        parts = [part['text'] for part in content if isinstance(part, dict) and 'text' in part]
+        content = "".join(parts) if all(isinstance(part, str) for part in parts) else None
     if not isinstance(content, str):
         return None
     text = content.strip()
@@ -137,7 +141,12 @@ class BazeAnalyzer:
                 if self._http is None:
                     import httpx
 
-                    timeout = float(os.getenv("FINDYU_BAZE_TIMEOUT", "") or DEFAULT_TIMEOUT)
+                    try:
+                        timeout = float(os.getenv("FINDYU_BAZE_TIMEOUT", "") or DEFAULT_TIMEOUT)
+                        if not math.isfinite(timeout) or timeout <= 0:
+                            raise ValueError
+                    except ValueError:
+                        raise AnalyzerConfigError("FINDYU_BAZE_TIMEOUT은 양수여야 합니다.") from None
                     self._http = httpx.Client(timeout=timeout)
         return self._http
 
@@ -146,27 +155,45 @@ class BazeAnalyzer:
             self._system_prompt = ga.load_system_prompt()
         return self._system_prompt
 
-    def _post(self, url: str, headers: dict, body: dict):
-        """일시적 오류(408/429/5xx, 네트워크 오류)는 지수 backoff로 최대 RETRY_ATTEMPTS번 시도."""
+    def _post(self, url: str, headers: dict, body: dict, attempts: int):
+        """검색은 한 번만 호출한다. 등록도 429·503은 즉시 반환한다."""
+        http = self._get_http()
         delay = RETRY_INITIAL_DELAY
-        for attempt in range(1, RETRY_ATTEMPTS + 1):
-            last = attempt == RETRY_ATTEMPTS
+        for attempt in range(1, attempts + 1):
+            last = attempt == attempts
             try:
-                response = self._get_http().post(url, headers=headers, json=body)
-            except Exception as exc:  # 네트워크 오류, 타임아웃 등
+                response = http.post(url, headers=headers, json=body)
+            except Exception:  # 타임아웃·전송 오류 원문에 주소 등이 있을 수 있다.
                 if last:
-                    raise AnalyzerError(
-                        f"BAZE 호출 실패: {type(exc).__name__}: {exc}"
-                    ) from exc
+                    raise AnalyzerError("BAZE 호출에 실패했습니다.") from None
             else:
-                if response.status_code < 400:
+                if 200 <= response.status_code < 300:
                     return response
-                if response.status_code not in ga.RETRY_STATUS_CODES or last:
-                    raise AnalyzerError(describe_http_error(response.status_code, response.text))
-            logger.warning("BAZE 일시적 오류, %.0f초 후 재시도 (%d/%d)", delay, attempt, RETRY_ATTEMPTS)
+                if response.status_code == 401:
+                    raise AnalyzerError("BAZE API 키가 유효하지 않습니다 (401).")
+                if response.status_code in (429, 503) or response.status_code not in ga.RETRY_STATUS_CODES or last:
+                    raise AnalyzerError(f"BAZE API 오류 ({response.status_code})")
+            logger.warning("BAZE 일시적 오류, %.0f초 후 재시도 (%d/%d)", delay, attempt, attempts)
             self._sleep(delay)
             delay = min(delay * 2, RETRY_MAX_DELAY)
         raise AssertionError("unreachable")
+
+    def completion(self, messages, schema, *, operation, attempts=1) -> tuple[str, str]:
+        key = os.getenv("BAZE_API_KEY", "").strip()
+        if not key:
+            raise AnalyzerConfigError("BAZE_API_KEY 설정이 필요합니다.")
+        model = baze_model()
+        body = {"model": model, "messages": messages, "response_format": schema, "temperature": 0}
+        response = self._post(f"{baze_base_url()}/chat/completions", {"Authorization": f"Bearer {key}"}, body, attempts)
+        try:
+            payload = response.json()
+        except ValueError:
+            raise AnalyzerError("BAZE 응답이 JSON이 아닙니다.") from None
+        text = extract_content(payload)
+        if not text:
+            raise AnalyzerError("BAZE 응답 내용이 없거나 형식이 올바르지 않습니다.")
+        logger.info("%s requested_model=%s response_model=%s", operation, _log_model_id(model), _log_model_id(payload.get('model')))
+        return text, model
 
     def analyze(self, images: list[Image.Image]) -> dict:
         """사진 1장 이상 → 정규화된 등록 정보 dict (gemini_analyzer.normalize_result와 같은 형식)."""
@@ -175,39 +202,12 @@ class BazeAnalyzer:
         if len(images) > ga.MAX_IMAGES:
             raise ValueError(f"사진은 최대 {ga.MAX_IMAGES}장까지 분석할 수 있습니다.")
 
-        status = config_status()
-        if not status["ready"]:
-            raise AnalyzerConfigError(status["error"])
-
-        model = baze_model()
-        body = {
-            "model": model,
-            "messages": build_messages(self._get_system_prompt(), images),
-            "response_format": response_format(),
-            "temperature": 0,
-        }
-        headers = {"Authorization": f"Bearer {os.environ['BAZE_API_KEY'].strip()}"}
-        response = self._post(f"{baze_base_url()}/chat/completions", headers, body)
-
+        text, model = self.completion(build_messages(self._get_system_prompt(), images), response_format(),
+                                      operation="등록", attempts=RETRY_ATTEMPTS)
         try:
-            payload = response.json()
-        except ValueError as exc:
-            raise AnalyzerError(f"BAZE 응답이 JSON이 아닙니다: {response.text[:300]}") from exc
-
-        text = extract_content(payload)
-        if not text:
-            raise AnalyzerError(f"BAZE 응답이 비어 있습니다: {str(payload)[:300]}")
-
-        result = ga.parse_response(_TextResponse(text))
+            result = ga.IdentifyItemResult.model_validate_json(text)
+        except ValidationError:
+            raise AnalyzerError("BAZE 등록 응답이 스키마와 맞지 않습니다.") from None
         normalized = ga.normalize_result(result, image_count=len(images))
         normalized["model"] = model
         return normalized
-
-
-class _TextResponse:
-    """gemini_analyzer.parse_response가 text 경로로 pydantic 검증하도록 감싼다."""
-
-    parsed = None
-
-    def __init__(self, text: str):
-        self.text = text
