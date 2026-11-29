@@ -50,7 +50,8 @@ cd ../frontend && npm install && npm run dev   # http://localhost:5173 (백엔�
 | 오류 문구 원문 제거 (AI 요청) | `gemini_embedding.py`(네트워크·상태·형식 오류), `search_adapter.validate_results`, `/items/analyze` 422·500 응답 `detail`에 외부 응답·모델 출력 원문을 넣지 않고 상태 코드·이유만. `tests/test_baze_analyzer.py` 기대값 3건 갱신 (기본 3.8, 429·503 즉시 실패) |
 | 백엔드 요청 처리 | `docs/REQUESTS.md`의 [AI→백엔드] 2건(검색 기본값 전환, 오류 원문 제거)은 PR #25로 병합. CLAUDE.md 3절 1) 완료 표시는 PM에게 요청함 |
 | 백필 도구 점검 (11:20, API 호출 없음) | `tools/backfill_gemini_embeddings.py --dry-run` 정상. 현재 DB(예전 물품 7건): baze `gemini-embedding-2@256` 대상 7건·게이트웨이 2회(5장씩), mock 0회. 시연 데이터 등록 후 같은 명령으로 대상 수를 다시 보고 실행 |
-| 남은 일 (11:20 기준) | ① 시연 데이터 등록(PM) 후 백필: `FINDYU_SEARCH_ANALYZER_MODE=baze .venv/bin/python tools/backfill_gemini_embeddings.py --dry-run` → 확인 후 `--dry-run` 없이 실행 ② 등록 분석 Argon 확인(E2E-05, 시연에 Argon을 쓸 경우 14:00 동결 전) |
+| Argon 등록 분석 확인 (E2E-05, 11:30, 게이트웨이 1회) | 임시 DB 복사본으로 서버 실행(`FINDYU_REGISTRATION_ANALYZER_MODE=baze`, `FINDYU_BAZE_MODEL=gemini-4-argon`, 부트캠프 게이트웨이). `/items/analyze` 15 Pro 후면+측면1 → **HTTP 200, 12.6초**, 프롬프트 v1.3, 응답 `model=gemini-4-argon`(요청 설정값). 스키마·`check_form`·`analysis_id` 정상, 품목 스마트폰·제조사 애플·식별수준 확인·색상 검정·케이스/카드지갑 있음, `verification_needed`에 전면·우측면 사진 없음. 기종 후보는 `iPhone 13 Pro`·`iPhone 14 Pro`로 실제(15 Pro)와 다름(기종 확신도 "낮음", 측면1 사진만으로는 세대 구분 근거 부족 — 프롬프트 품질은 AI 영역). 게이트웨이가 돌려준 실제 응답 모델 ID는 로그 수준 때문에 확인하지 못함. Argon 검색은 AI가 실측(`docs/measurements/ai-handoff.md`, 5.3초) |
+| 남은 일 (11:30 기준) | 시연 데이터 등록(PM) 후 백필: `FINDYU_SEARCH_ANALYZER_MODE=baze .venv/bin/python tools/backfill_gemini_embeddings.py --dry-run` → 확인 후 `--dry-run` 없이 실행 |
 
 ### 2-1. 2026-11-25
 
